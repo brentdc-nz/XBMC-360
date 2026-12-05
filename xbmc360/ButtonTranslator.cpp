@@ -28,12 +28,21 @@ static const ActionMapping actions[] =
         {"skipnext"          , ACTION_NEXT_ITEM},
         {"skipprevious"      , ACTION_PREV_ITEM},
         {"fullscreen"        , ACTION_SHOW_GUI},
+        {"nextpicture"       , ACTION_NEXT_PICTURE},
+        {"previouspicture"   , ACTION_PREV_PICTURE},
+        {"playlist"          , ACTION_SHOW_PLAYLIST},
+        {"queue"             , ACTION_QUEUE_ITEM},
+        {"zoomnormal"        , ACTION_ZOOM_LEVEL_NORMAL},
         {"stepforward"       , ACTION_STEP_FORWARD},
         {"stepback"          , ACTION_STEP_BACK},
         {"bigstepforward"    , ACTION_BIG_STEP_FORWARD},
         {"bigstepback"       , ACTION_BIG_STEP_BACK},
         {"info"              , ACTION_SHOW_INFO},
         {"codecinfo"         , ACTION_SHOW_CODEC},
+        {"nextcalibration"   , ACTION_CALIBRATE_SWAP_ARROWS},
+        {"resetcalibration"  , ACTION_CALIBRATE_RESET},
+        {"analogmove"        , ACTION_ANALOG_MOVE},
+        {"nextresolution"    , ACTION_CHANGE_RESOLUTION},
         {"close"             , ACTION_NAV_BACK}, // Backwards compatibility
         {"contextmenu"       , ACTION_CONTEXT_MENU},
         {"volumeup"          , ACTION_VOLUME_UP},
@@ -51,6 +60,22 @@ static const ActionMapping actions[] =
         {"randompreset"      , ACTION_VIS_PRESET_RANDOM},
         {"increasevisrating" , ACTION_VIS_RATE_PRESET_PLUS},
         {"decreasevisrating" , ACTION_VIS_RATE_PRESET_MINUS},
+        {"subtitledelayminus", ACTION_SUBTITLE_DELAY_MIN},
+        {"subtitledelay"     , ACTION_SUBTITLE_DELAY},
+        {"subtitledelayplus" , ACTION_SUBTITLE_DELAY_PLUS},
+        {"audiodelayminus"   , ACTION_AUDIO_DELAY_MIN},
+        {"audiodelay"        , ACTION_AUDIO_DELAY},
+        {"audiodelayplus"    , ACTION_AUDIO_DELAY_PLUS},
+        {"delete"            , ACTION_DELETE_ITEM},
+        {"screenshot"        , ACTION_TAKE_SCREENSHOT},
+        {"backspace"         , ACTION_BACKSPACE},
+        {"analogfastforward" , ACTION_ANALOG_FORWARD},
+        {"analogrewind"      , ACTION_ANALOG_REWIND},
+        {"shift"             , ACTION_SHIFT},
+        {"symbols"           , ACTION_SYMBOLS},
+        {"cursorleft"        , ACTION_CURSOR_LEFT},
+        {"cursorright"       , ACTION_CURSOR_RIGHT},
+        {"enter"             , ACTION_ENTER},
         {"osd"               , ACTION_SHOW_OSD},
         {"smallstepback"     , ACTION_SMALL_STEP_BACK},
         {"aspectratio"       , ACTION_ASPECT_RATIO},
@@ -60,6 +85,8 @@ static const ActionMapping actions[] =
         {"rotate"            , ACTION_ROTATE_PICTURE},
         {"increasepar"       , ACTION_INCREASE_PAR},
         {"decreasepar"       , ACTION_DECREASE_PAR},
+        {"nextscene"         , ACTION_NEXT_SCENE},
+        {"previousscene"     , ACTION_PREV_SCENE},
 };
 
 static const ActionMapping windows[] =
@@ -267,6 +294,7 @@ WORD CButtonTranslator::TranslateGamepadString(const char *szButton)
 	else if (strButton.Equals("rightthumbstickdown")) wButtonCode = KEY_BUTTON_RIGHT_THUMB_STICK_DOWN;
 	else if (strButton.Equals("rightthumbstickleft")) wButtonCode = KEY_BUTTON_RIGHT_THUMB_STICK_LEFT;
 	else if (strButton.Equals("rightthumbstickright")) wButtonCode = KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT;
+	else if (strButton.Equals("lefttrigger")) wButtonCode = KEY_BUTTON_LEFT_TRIGGER;
 	else if (strButton.Equals("righttrigger")) wButtonCode = KEY_BUTTON_RIGHT_TRIGGER;
 	else if (strButton.Equals("leftanalogtrigger")) wButtonCode = KEY_BUTTON_LEFT_ANALOG_TRIGGER;
 	else if (strButton.Equals("rightanalogtrigger")) wButtonCode = KEY_BUTTON_RIGHT_ANALOG_TRIGGER;

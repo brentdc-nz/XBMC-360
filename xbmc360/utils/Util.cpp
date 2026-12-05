@@ -548,15 +548,17 @@ float CUtil::CurrentCpuUsage()
 
 void CUtil::InitGamma()
 {
+	g_graphicsContext.TLock();
 	g_graphicsContext.Get3DDevice()->GetGammaRamp(0, &oldramp);
+	g_graphicsContext.TUnlock();
 }
 
 void CUtil::RestoreBrightnessContrastGamma()
 {
-	g_graphicsContext.Lock();
 	// Xbox 360 port: D3D9 gamma ramp functions take a leading (unused) swap-chain arg
+	g_graphicsContext.TLock();
 	g_graphicsContext.Get3DDevice()->SetGammaRamp(0, 0, &oldramp);
-	g_graphicsContext.Unlock();
+	g_graphicsContext.TUnlock();
 }
 
 void CUtil::SetBrightnessContrastGammaPercent(float brightness, float contrast, float gamma, bool immediate)
@@ -583,14 +585,16 @@ void CUtil::SetBrightnessContrastGamma(float Brightness, float Contrast, float G
 	for (int i = 0; i < 256; ++i)
 	{
 		float f = (powf((float)i / 255.f, Gamma) * Contrast + Brightness) * 255.f;
-		ramp.blue[i] = ramp.green[i] = ramp.red[i] = clamp(f);
+		// Xbox 360 port: D3DGAMMARAMP is a WORD ramp (0-65535), the Xbox1 ramp was 8-bit.
+		// Expand the 8-bit result (x257) or the display is crushed to near black.
+		ramp.blue[i] = ramp.green[i] = ramp.red[i] = (WORD)(clamp(f) * 257);
 	}
 
 	// set ramp next v sync
 	// Xbox 360 port: D3D9 gamma ramp functions take a leading (unused) swap-chain arg (flags also unused)
-	g_graphicsContext.Lock();
+	g_graphicsContext.TLock();
 	g_graphicsContext.Get3DDevice()->SetGammaRamp(0, bImmediate ? GAMMA_RAMP_FLAG : 0, &ramp);
-	g_graphicsContext.Unlock();
+	g_graphicsContext.TUnlock();
 }
 
 bool CUtil::IsUsingTTFSubtitles()

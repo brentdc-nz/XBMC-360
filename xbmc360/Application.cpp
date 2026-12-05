@@ -462,6 +462,9 @@ void CApplication::LoadSkin(const CStdString& strSkin)
 	g_audioManager.Initialize();
 	g_audioManager.Load();
 
+	if (g_SkinInfo.HasSkinFile("DialogFullScreenInfo.xml"))
+		g_windowManager.Add(new CGUIDialogFullScreenInfo);
+
 	// Preload all GUI sounds into memory now (while splash is still visible)
 	// so PlayWindowSound() never hits the disk during window activation
 	// we have enough memory on Xbox 360, and stops I/O stutters
@@ -524,6 +527,9 @@ void CApplication::UnloadSkin()
 	m_guiDialogMuteBug.OnMessage(msg);
 	m_guiDialogMuteBug.ResetControlStates();
 	m_guiDialogMuteBug.FreeResources(true);
+
+	// Remove the skin-dependent window
+	g_windowManager.Delete(WINDOW_DIALOG_FULLSCREEN_INFO);
 
 	g_TextureManager.Cleanup();
 

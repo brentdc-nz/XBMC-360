@@ -112,7 +112,8 @@
 #define ACTION_ZOOM_LEVEL_7           44 // Zoom 8x picture during slideshow. Can b used in slideshow.xml window id=2007
 #define ACTION_ZOOM_LEVEL_8           45 // Zoom 9x picture during slideshow. Can b used in slideshow.xml window id=2007
 #define ACTION_ZOOM_LEVEL_9           46 // Zoom 10x picture during slideshow. Can b used in slideshow.xml window id=2007
-
+#define ACTION_CALIBRATE_SWAP_ARROWS  47 // Select next arrow. Can b used in settingsScreenCalibration.xml windowid=11
+#define ACTION_CALIBRATE_RESET        48 // Reset calibration to defaults. Can b used in settingsScreenCalibration.xml windowid=11
 #define ACTION_ANALOG_MOVE            49 // Analog thumbstick move
 #define ACTION_ROTATE_PICTURE         50 // Rotate current picture during slideshow. Can b used in slideshow.xml window id=2007
 
@@ -121,6 +122,7 @@
 #define ACTION_AUDIO_DELAY_MIN        54 // Increase avsync delay.  Can b used in videoFullScreen.xml window id=2005
 #define ACTION_AUDIO_DELAY_PLUS       55 // Decrease avsync delay.  Can b used in videoFullScreen.xml window id=2005
 #define ACTION_AUDIO_NEXT_LANGUAGE    56 // Select next language in movie.  Can b used in videoFullScreen.xml window id=2005
+#define ACTION_CHANGE_RESOLUTION      57 // Switch 2 next resolution. Can b used during screen calibration settingsScreenCalibration.xml windowid=11
 
 #define ACTION_SMALL_STEP_BACK        76 // Jumps a few seconds back during playback of movie. Can be used in videoFullScreen.xml window id=2005
 
@@ -131,6 +133,7 @@
 #define ACTION_DELETE_ITEM            80 // delete current selected item. Can be used in myfiles.xml window id=3 and in myvideoTitle.xml window id=25
 #define ACTION_COPY_ITEM              81 // copy current selected item. Can be used in myfiles.xml window id=3
 #define ACTION_MOVE_ITEM              82 // move current selected item. Can be used in myfiles.xml window id=3
+#define ACTION_TAKE_SCREENSHOT        85 // Take a screenshot
 #define ACTION_RENAME_ITEM            87 // rename item
 
 #define ACTION_VOLUME_UP              88
@@ -179,6 +182,9 @@
 
 #define ACTION_ENTER                 135
 
+#define ACTION_NEXT_SCENE            138 // Switch to next scene/cutpoint in movie
+#define ACTION_PREV_SCENE            139 // Switch to previous scene/cutpoint in movie
+
 #define ACTION_FILTER_CLEAR          150
 #define ACTION_FILTER_SMS2           151
 #define ACTION_FILTER_SMS3           152
@@ -189,8 +195,13 @@
 #define ACTION_FILTER_SMS8           157
 #define ACTION_FILTER_SMS9           158
 
+#define ACTION_AUDIO_DELAY           161
+#define ACTION_SUBTITLE_DELAY        162
+
 #define ACTION_NEXT_CONTROL          181
 #define ACTION_PREV_CONTROL          182
+
+#define ACTION_CHANNEL_SWITCH        183
 
 #define ACTION_INCREASE_PAR          219 // Increase pixel aspect ratio. Used in videoFullScreen
 #define ACTION_DECREASE_PAR          220 // Decrease pixel aspect ratio. Used in videoFullScreen

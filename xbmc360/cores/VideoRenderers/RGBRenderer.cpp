@@ -472,6 +472,7 @@ void CRGBRenderer::PrepareDisplay()
 		ManageDisplay();
 
 		g_graphicsContext.TLock();
+		m_pd3dDevice->BeginScene();
 		m_pd3dDevice->Clear(0L, NULL, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0L);
 		g_graphicsContext.TUnlock();
 
@@ -510,6 +511,14 @@ void CRGBRenderer::FlipPage()
 	}
 
 	m_bPrepared = false;
+
+	// Close the scene opened in PrepareDisplay() before presenting
+	if(g_graphicsContext.IsFullScreenVideo())
+	{
+		g_graphicsContext.TLock();
+		m_pd3dDevice->EndScene();
+		g_graphicsContext.TUnlock();
+	}
 
 	if(g_graphicsContext.IsFullScreenVideo() && !g_application.m_pPlayer->IsPaused())
 	{   

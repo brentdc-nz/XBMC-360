@@ -460,12 +460,13 @@ bool CGUIWindowManager::OnAction(const CAction &action)
 	{
 		CGUIWindow *dialog = m_activeDialogs[--topMost];
 		lock.Leave();
+		
 		if (dialog->IsModalDialog())
 		{
 			// We have the topmost modal dialog
 			if (!dialog->IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
 			{
-				bool fallThrough = false;//(dialog->GetID() == WINDOW_DIALOG_FULLSCREEN_INFO); // TODO
+				bool fallThrough = (dialog->GetID() == WINDOW_DIALOG_FULLSCREEN_INFO);
 				if (dialog->OnAction(action))
 					return true;
 				
