@@ -1,11 +1,11 @@
-#include "RGBRenderer.h"
+#include "PixelShaderRenderer.h"
 #include "..\..\guilib\GUIWindowManager.h"
 #include "..\..\Application.h"
 #include "..\..\guilib\GraphicContext.h"
 #include "..\..\utils\Log.h"
 #include "..\..\Settings.h"
 
-namespace RGBRendererShaders
+namespace PixelShaderRendererShaders
 {
 //-------------------------------------------------------------------------------------
 // Vertex shader
@@ -70,7 +70,7 @@ const char* g_strPixelShaderProgram =
 " }                                            "; 
 }
 
-CRGBRenderer::CRGBRenderer(LPDIRECT3DDEVICE9 pDevice)
+CPixelShaderRenderer::CPixelShaderRenderer(LPDIRECT3DDEVICE9 pDevice)
 {
 	m_pd3dDevice = pDevice;
 
@@ -102,11 +102,11 @@ CRGBRenderer::CRGBRenderer(LPDIRECT3DDEVICE9 pDevice)
 	m_bPrepared = false;
 }
 
-CRGBRenderer::~CRGBRenderer()
+CPixelShaderRenderer::~CPixelShaderRenderer()
 {
 }
 
-void CRGBRenderer::Update(bool bPauseDrawing)
+void CPixelShaderRenderer::Update(bool bPauseDrawing)
 {
 	if (!m_bConfigured) return;
 
@@ -114,7 +114,7 @@ void CRGBRenderer::Update(bool bPauseDrawing)
 	ManageDisplay();
 }
 
-void CRGBRenderer::RenderUpdate(bool clear, DWORD flags, DWORD alpha)
+void CPixelShaderRenderer::RenderUpdate(bool clear, DWORD flags, DWORD alpha)
 {
 	if(!m_pFrameY || !m_pFrameU || !m_pFrameV)
 		return;
@@ -131,7 +131,7 @@ void CRGBRenderer::RenderUpdate(bool clear, DWORD flags, DWORD alpha)
 	Render();
 }
 
-bool CRGBRenderer::PreInit()
+bool CPixelShaderRenderer::PreInit()
 {
 	if(!m_pd3dDevice)
 		return false;
@@ -148,8 +148,8 @@ bool CRGBRenderer::PreInit()
 	ID3DXBuffer* pVertexShaderCode;
 	ID3DXBuffer* pVertexErrorMsg;
    
-	D3DXCompileShader(RGBRendererShaders::g_strVertexShaderProgram,
-                                    (UINT)strlen(RGBRendererShaders::g_strVertexShaderProgram),
+	D3DXCompileShader(PixelShaderRendererShaders::g_strVertexShaderProgram,
+                                    (UINT)strlen(PixelShaderRendererShaders::g_strVertexShaderProgram),
                                     NULL,
                                     NULL,
                                     "main",
@@ -167,8 +167,8 @@ bool CRGBRenderer::PreInit()
 	ID3DXBuffer* pPixelShaderCode;
 	ID3DXBuffer* pPixelErrorMsg;
 
-	D3DXCompileShader(RGBRendererShaders::g_strPixelShaderProgram,
-                            (UINT)strlen( RGBRendererShaders::g_strPixelShaderProgram),
+	D3DXCompileShader(PixelShaderRendererShaders::g_strPixelShaderProgram,
+                            (UINT)strlen( PixelShaderRendererShaders::g_strPixelShaderProgram),
                             NULL,
                             NULL,
                             "main",
@@ -219,7 +219,7 @@ bool CRGBRenderer::PreInit()
 	return true;
 }
 
-void CRGBRenderer::ManageDisplay()
+void CPixelShaderRenderer::ManageDisplay()
 {
 	const RECT& rv = g_graphicsContext.GetViewWindow();
 	float fScreenWidth = (float)rv.right - rv.left;
@@ -262,7 +262,7 @@ void CRGBRenderer::ManageDisplay()
 // defined to be the same ratio as the intended display pixels.
 // These formats are determined by frame size.
 //***************************************************************************************
-void CRGBRenderer::CalculateFrameAspectRatio(int desired_width, int desired_height)
+void CPixelShaderRenderer::CalculateFrameAspectRatio(int desired_width, int desired_height)
 {
 	m_fSourceFrameRatio = (float)desired_width / desired_height;
 
@@ -308,12 +308,12 @@ void CRGBRenderer::CalculateFrameAspectRatio(int desired_width, int desired_heig
 	}
 }
 
-bool CRGBRenderer::Configure(int iWidth, int iHeight, int d_width, int d_height)
+bool CPixelShaderRenderer::Configure(int iWidth, int iHeight, int d_width, int d_height)
 {
 	// Release old textures if source dimensions have changed
 	if(m_pFrameY && (m_iSourceWidth != iWidth || m_iSourceHeight != iHeight))
 	{
-		CLog::Log(LOGDEBUG, "CRGBRenderer::Configure - dimensions changed from %dx%d to %dx%d, releasing old textures",
+		CLog::Log(LOGDEBUG, "CPixelShaderRenderer::Configure - dimensions changed from %dx%d to %dx%d, releasing old textures",
 			m_iSourceWidth, m_iSourceHeight, iWidth, iHeight);
 
 		g_graphicsContext.TLock();
@@ -378,7 +378,7 @@ bool CRGBRenderer::Configure(int iWidth, int iHeight, int d_width, int d_height)
 	return true;
 }
 
-bool CRGBRenderer::GetImage(YV12Image* image)
+bool CPixelShaderRenderer::GetImage(YV12Image* image)
 {
 	if (!image) return false;
 	if (!m_pFrameY || !m_pFrameU || !m_pFrameV) return false;
@@ -409,14 +409,14 @@ bool CRGBRenderer::GetImage(YV12Image* image)
 	return true;
 }
 
-void CRGBRenderer::ReleaseImage()
+void CPixelShaderRenderer::ReleaseImage()
 {
 	if(m_pFrameU) m_pFrameU->UnlockRect(0);
 	if(m_pFrameY) m_pFrameY->UnlockRect(0);
 	if(m_pFrameV) m_pFrameV->UnlockRect(0);
 }
 
-void CRGBRenderer::Render()
+void CPixelShaderRenderer::Render()
 {
 	if( !m_pd3dDevice || !m_pVertexShader || !m_pVB )
 	{
@@ -465,7 +465,7 @@ void CRGBRenderer::Render()
 	g_graphicsContext.TUnlock();
 }
 
-void CRGBRenderer::PrepareDisplay()
+void CPixelShaderRenderer::PrepareDisplay()
 {
 	if(g_graphicsContext.IsFullScreenVideo())
 	{    		
@@ -501,7 +501,7 @@ void CRGBRenderer::PrepareDisplay()
 	m_bPrepared = true;
 }
 
-void CRGBRenderer::FlipPage()
+void CPixelShaderRenderer::FlipPage()
 {
 	if(!m_bPrepared)
 	{
@@ -534,7 +534,7 @@ void CRGBRenderer::FlipPage()
 	}
 }
 
-void CRGBRenderer::UnInit()
+void CPixelShaderRenderer::UnInit()
 {
 	if(!m_bInitialized)
 		return;
@@ -610,7 +610,7 @@ void CRGBRenderer::UnInit()
 	m_bConfigured = false;
 }
 
-void CRGBRenderer::CalcNormalDisplayRect(float fOffsetX1, float fOffsetY1, float fScreenWidth, float fScreenHeight, float fInputFrameRatio, float fZoomAmount)
+void CPixelShaderRenderer::CalcNormalDisplayRect(float fOffsetX1, float fOffsetY1, float fScreenWidth, float fScreenHeight, float fInputFrameRatio, float fZoomAmount)
 {
 	// scale up image as much as possible
 	// and keep the aspect ratio (introduces with black bars)
@@ -654,7 +654,7 @@ void CRGBRenderer::CalcNormalDisplayRect(float fOffsetX1, float fOffsetY1, float
 	rd.bottom = (int)(rd.top + fNewHeight + 0.5f);
 }
 
-void CRGBRenderer::SetViewMode(int iViewMode)
+void CPixelShaderRenderer::SetViewMode(int iViewMode)
 {
 	if (iViewMode < VIEW_MODE_NORMAL || iViewMode > VIEW_MODE_CUSTOM)
 		iViewMode = VIEW_MODE_NORMAL;

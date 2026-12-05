@@ -2,6 +2,7 @@
 #include "Application.h"
 #include "utils\Log.h"
 #include "guilib\GraphicContext.h"
+#include "GUISettings.h"
 
 CRenderManager g_renderManager;
 
@@ -13,6 +14,7 @@ CRenderManager::CRenderManager()
 	m_bPauseDrawing = false;
 	m_bIsStarted = false;
 	m_dwPresentTime = 0;
+	m_rendermethod = RENDER_HQ_RGB_SHADER;
 }
 
 CRenderManager::~CRenderManager()
@@ -56,15 +58,24 @@ bool CRenderManager::PreInit()
 	if (!m_pRenderer)
 	{ 
 		// No renderer
+		m_rendermethod = g_guiSettings.GetInt("videoplayer.rendermethod");
 		
-		// ONLY HAVE THE RGB Renderer ATM
-		//m_rendermethod = g_guiSettings.GetInt("videoplayer.rendermethod");
-
-		if (/*m_rendermethod == RENDER_HQ_RGB_SHADER*/1)
+		if (m_rendermethod == RENDER_LQ_RGB_SHADER)
 		{
-			CLog::Log(LOGDEBUG, __FUNCTION__" - Selected RGB-Renderer");
-			m_pRenderer = (CBaseRenderer*) new CRGBRenderer(g_graphicsContext.Get3DDevice());
+			CLog::Log(LOGDEBUG, __FUNCTION__" - Selected LQShader-Renderer");
+			m_pRenderer = (CBaseRenderer*) new CPixelShaderRenderer(g_graphicsContext.Get3DDevice());
 		}
+		else // if (m_rendermethod == RENDER_HQ_RGB_SHADER)
+		{
+			CLog::Log(LOGDEBUG, __FUNCTION__" - Selected HQShader-Renderer (Xenos)");
+			m_pRenderer = (CBaseRenderer*) new CPixelShaderRendererXenos(g_graphicsContext.Get3DDevice());
+		}
+	}
+
+	if (!m_pRenderer)
+	{
+		CLog::Log(LOGERROR, "%s - no renderer could be created", __FUNCTION__);
+		return false;
 	}
 
 	return m_pRenderer->PreInit();

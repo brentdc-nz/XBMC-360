@@ -429,6 +429,16 @@ void CGUIWindowSettingsCategory::CreateSettings()
 			pControl->AddLabel(g_localizeStrings.Get(12020), RESUME_ASK);
 			pControl->SetValue(pSettingInt->GetData());
 		}
+		else if (strSetting.Equals("videoplayer.rendermethod"))
+		{
+			CSettingInt *pSettingInt = (CSettingInt*)pSetting;
+			CGUISpinControlEx *pControl = (CGUISpinControlEx *)GetControl(GetSetting(strSetting)->GetID());
+
+			// Both options are single passpixel shaders (CPixelShaderRenderer / CPixelShaderRendererXenos).
+			pControl->AddLabel(g_localizeStrings.Get(13355), RENDER_LQ_RGB_SHADER);
+			pControl->AddLabel(g_localizeStrings.Get(21397), RENDER_HQ_RGB_SHADER);
+			pControl->SetValue(pSettingInt->GetData());
+		}
 		else if (strSetting.Equals("locale.timezone"))
 		{
 			CSettingInt *pSettingInt = (CSettingInt*)pSetting;

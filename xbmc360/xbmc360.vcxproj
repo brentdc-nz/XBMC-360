@@ -375,7 +375,8 @@
     <ClInclude Include="cores\PlayerCoreFactory.h" />
     <ClInclude Include="cores\VideoRenderers\BaseRenderer.h" />
     <ClInclude Include="cores\VideoRenderers\RenderManager.h" />
-    <ClInclude Include="cores\VideoRenderers\RGBRenderer.h" />
+    <ClInclude Include="cores\VideoRenderers\PixelShaderRendererXenos.h" />
+    <ClInclude Include="cores\VideoRenderers\PixelShaderRenderer.h" />
     <ClInclude Include="Favourites.h" />
     <ClInclude Include="FileItem.h" />
     <ClInclude Include="filesystem\Directory.h" />
@@ -730,7 +731,8 @@
     <ClCompile Include="cores\PAPlayer\PAPlayer.cpp" />
     <ClCompile Include="cores\PlayerCoreFactory.cpp" />
     <ClCompile Include="cores\VideoRenderers\RenderManager.cpp" />
-    <ClCompile Include="cores\VideoRenderers\RGBRenderer.cpp" />
+    <ClCompile Include="cores\VideoRenderers\PixelShaderRendererXenos.cpp" />
+    <ClCompile Include="cores\VideoRenderers\PixelShaderRenderer.cpp" />
     <ClCompile Include="Favourites.cpp" />
     <ClCompile Include="FileItem.cpp" />
     <ClCompile Include="filesystem\Directory.cpp" />

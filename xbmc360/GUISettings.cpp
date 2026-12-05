@@ -232,6 +232,8 @@ void CGUISettings::Initialize()
 	AddGroup(5, 3);
 	AddCategory(5, "videoplayer", 14086);
 	AddInt(1, "videoplayer.resumeautomatically", 12017, RESUME_ASK, RESUME_NO, 1, RESUME_ASK, SPIN_CONTROL_TEXT);
+	AddSeparator(3, "videoplayer.sep1");
+	AddInt(4, "videoplayer.rendermethod", 13354, RENDER_HQ_RGB_SHADER, RENDER_LQ_RGB_SHADER, 1, RENDER_HQ_RGB_SHADER, SPIN_CONTROL_TEXT);
 
 	// Network settings
 	AddGroup(6, 705);

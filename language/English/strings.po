@@ -7585,7 +7585,7 @@ msgid "Chapter"
 msgstr ""
 
 msgctxt "#21397"
-msgid "High quality pixel shader v2"
+msgid "High quality pixel shader (Xenos)"
 msgstr ""
 
 msgctxt "#21398"

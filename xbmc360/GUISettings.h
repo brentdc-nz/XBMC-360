@@ -12,6 +12,10 @@
 #define VIDEO_LETTERBOX             1
 #define VIDEO_WIDESCREEN            2
 
+// Video renderer selection
+#define RENDER_LQ_RGB_SHADER        0
+#define RENDER_HQ_RGB_SHADER        2
+
 #define RESUME_NO  0
 #define RESUME_YES 1
 #define RESUME_ASK 2

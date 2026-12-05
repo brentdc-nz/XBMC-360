@@ -1,14 +1,14 @@
-#ifndef RGB_RENDERER_H
-#define RGB_RENDERER_H
+#ifndef PIXELSHADER_RENDERER_H
+#define PIXELSHADER_RENDERER_H
 
 #include "BaseRenderer.h"
 #include "utils\Stdafx.h"
 
-class CRGBRenderer : public CBaseRenderer
+class CPixelShaderRenderer : public CBaseRenderer
 {
 public:
-	CRGBRenderer(LPDIRECT3DDEVICE9 pDevice);
-	virtual ~CRGBRenderer();
+	CPixelShaderRenderer(LPDIRECT3DDEVICE9 pDevice);
+	virtual ~CPixelShaderRenderer();
 
 	virtual void Update(bool bPauseDrawing);
 	virtual void RenderUpdate(bool clear, DWORD flags = 0, DWORD alpha = 255);
@@ -45,4 +45,4 @@ private:
 	IDirect3DTexture9*				m_pFrameY;
 };
 
-#endif //RGB_RENDERER_H
+#endif //PIXELSHADER_RENDERER_H

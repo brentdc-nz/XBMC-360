@@ -251,7 +251,10 @@
     <ClInclude Include="cores\VideoRenderers\RenderManager.h">
       <Filter>Header Files\cores\VideoRenderers</Filter>
     </ClInclude>
-    <ClInclude Include="cores\VideoRenderers\RGBRenderer.h">
+    <ClInclude Include="cores\VideoRenderers\PixelShaderRendererXenos.h">
+      <Filter>Header Files\cores\VideoRenderers</Filter>
+    </ClInclude>
+    <ClInclude Include="cores\VideoRenderers\PixelShaderRenderer.h">
       <Filter>Header Files\cores\VideoRenderers</Filter>
     </ClInclude>
     <ClInclude Include="utils\CriticalSection.h">
@@ -1339,7 +1342,10 @@
     <ClCompile Include="cores\VideoRenderers\RenderManager.cpp">
       <Filter>Source Files\cores\VideoRenderers</Filter>
     </ClCompile>
-    <ClCompile Include="cores\VideoRenderers\RGBRenderer.cpp">
+    <ClCompile Include="cores\VideoRenderers\PixelShaderRendererXenos.cpp">
+      <Filter>Source Files\cores\VideoRenderers</Filter>
+    </ClCompile>
+    <ClCompile Include="cores\VideoRenderers\PixelShaderRenderer.cpp">
       <Filter>Source Files\cores\VideoRenderers</Filter>
     </ClCompile>
     <ClCompile Include="utils\CriticalSection.cpp">

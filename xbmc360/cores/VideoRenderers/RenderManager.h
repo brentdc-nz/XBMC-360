@@ -2,7 +2,8 @@
 #define CRENDERMANAGER_H
 
 #include "BaseRenderer.h"
-#include "RGBRenderer.h"
+#include "PixelShaderRenderer.h"
+#include "PixelShaderRendererXenos.h"
 
 #include "utils\SharedSection.h"
 
@@ -44,6 +45,7 @@ protected:
 	bool m_bPauseDrawing; // True if we should pause rendering
 	DWORD m_dwPresentTime;
 	bool m_bIsStarted;
+	int m_rendermethod;
 	CSharedSection m_sharedSection;
 };
 
