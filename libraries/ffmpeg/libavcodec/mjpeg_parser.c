@@ -127,9 +127,9 @@ static int jpeg_parse(AVCodecParserContext *s,
 
 
 AVCodecParser ff_mjpeg_parser = {
-        { AV_CODEC_ID_MJPEG }, /* codec_ids */
-        sizeof(MJPEGParserContext), /* priv_data_size */
-        0, /* parser_init */
-        jpeg_parse, /* parser_parse */
-        ff_parse_close, /* parser_close */
-    };
+    { AV_CODEC_ID_MJPEG, AV_CODEC_ID_JPEGLS },
+    sizeof(MJPEGParserContext),
+    0, jpeg_parse,
+    ff_parse_close,
+
+};

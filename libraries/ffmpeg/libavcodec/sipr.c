@@ -28,11 +28,11 @@
 #include "libavutil/channel_layout.h"
 #include "libavutil/float_dsp.h"
 #include "libavutil/mathematics.h"
-#include "avcodec.h"
+
 #define BITSTREAM_READER_LE
+#include "avcodec.h"
 #include "get_bits.h"
 #include "internal.h"
-
 #include "lsp.h"
 #include "acelp_vectors.h"
 #include "acelp_pitch_delay.h"
@@ -44,7 +44,7 @@
 #include "sipr.h"
 #include "siprdata.h"
 
-typedef struct {
+typedef struct SiprModeParam {
     const char *mode_name;
     uint16_t bits_per_frame;
     uint8_t subframe_count;
@@ -68,67 +68,67 @@ typedef struct {
 
 static const SiprModeParam modes[MODE_COUNT] = {
     {
-        /* mode_name */ "16k",
-        /* bits_per_frame */ 160,
-        /* subframe_count */ SUBFRAME_COUNT_16k,
-        /* frames_per_packet */ 1,
-        /* pitch_sharp_factor */ 0.00,
+        "16k",
+        160,
+        SUBFRAME_COUNT_16k,
+        1,
+        0.00,
 
-        /* number_of_fc_indexes */ 10,
-        /* ma_predictor_bits */ 1,
-        /* vq_indexes_bits */ {7, 8, 7, 7, 7},
-        /* pitch_delay_bits */ {9, 6},
-        /* gp_index_bits */ 4,
-        /* fc_index_bits */ {4, 5, 4, 5, 4, 5, 4, 5, 4, 5},
-        /* gc_index_bits */ 5
+        10,
+        1,
+        {7, 8, 7, 7, 7},
+        {9, 6},
+        4,
+        {4, 5, 4, 5, 4, 5, 4, 5, 4, 5},
+        5
     },
 
     {
-        /* mode_name */ "8k5",
-        /* bits_per_frame */ 152,
-        /* subframe_count */ 3,
-        /* frames_per_packet */ 1,
-        /* pitch_sharp_factor */ 0.8,
+        "8k5",
+        152,
+        3,
+        1,
+        0.8,
 
-        /* number_of_fc_indexes */ 3,
-        /* ma_predictor_bits */ 0,
-        /* vq_indexes_bits */ {6, 7, 7, 7, 5},
-        /* pitch_delay_bits */ {8, 5, 5},
-        /* gp_index_bits */ 0,
-        /* fc_index_bits */ {9, 9, 9},
-        /* gc_index_bits */ 7
+        3,
+        0,
+        {6, 7, 7, 7, 5},
+        {8, 5, 5},
+        0,
+        {9, 9, 9},
+        7
     },
 
     {
-        /* mode_name */ "6k5",
-        /* bits_per_frame */ 232,
-        /* subframe_count */ 3,
-        /* frames_per_packet */ 2,
-        /* pitch_sharp_factor */ 0.8,
+        "6k5",
+        232,
+        3,
+        2,
+        0.8,
 
-        /* number_of_fc_indexes */ 3,
-        /* ma_predictor_bits */ 0,
-        /* vq_indexes_bits */ {6, 7, 7, 7, 5},
-        /* pitch_delay_bits */ {8, 5, 5},
-        /* gp_index_bits */ 0,
-        /* fc_index_bits */ {5, 5, 5},
-        /* gc_index_bits */ 7
+        3,
+        0,
+        {6, 7, 7, 7, 5},
+        {8, 5, 5},
+        0,
+        {5, 5, 5},
+        7
     },
 
     {
-        /* mode_name */ "5k0",
-        /* bits_per_frame */ 296,
-        /* subframe_count */ 5,
-        /* frames_per_packet */ 2,
-        /* pitch_sharp_factor */ 0.85,
+        "5k0",
+        296,
+        5,
+        2,
+        0.85,
 
-        /* number_of_fc_indexes */ 1,
-        /* ma_predictor_bits */ 0,
-        /* vq_indexes_bits */ {6, 7, 7, 7, 5},
-        /* pitch_delay_bits */ {8, 5, 8, 5, 5},
-        /* gp_index_bits */ 0,
-        /* fc_index_bits */ {10},
-        /* gc_index_bits */ 7
+        1,
+        0,
+        {6, 7, 7, 7, 5},
+        {8, 5, 8, 5, 5},
+        0,
+        {10},
+        7
     }
 };
 
@@ -139,7 +139,7 @@ const float ff_pow_0_5[] = {
     1.0/(1 << 13), 1.0/(1 << 14), 1.0/(1 << 15), 1.0/(1 << 16)
 };
 
-static void dequant(float *out, const int *idx, const float *cbs[])
+static void dequant(float *out, const int *idx, const float * const cbs[])
 {
     int i;
     int stride  = 2;
@@ -240,7 +240,7 @@ static void eval_ir(const float *Az, int pitch_lag, float *freq,
     float tmp1[SUBFR_SIZE+1], tmp2[LP_FILTER_ORDER+1];
     int i;
 
-    tmp1[0] = 1.;
+    tmp1[0] = 1.0;
     for (i = 0; i < LP_FILTER_ORDER; i++) {
         tmp1[i+1] = Az[i] * ff_pow_0_55[i];
         tmp2[i  ] = Az[i] * ff_pow_0_7 [i];
@@ -469,16 +469,12 @@ static void decode_frame(SiprContext *ctx, SiprParameters *params,
     memmove(ctx->excitation, excitation - PITCH_DELAY_MAX - L_INTERPOL,
            (PITCH_DELAY_MAX + L_INTERPOL) * sizeof(float));
 
-    {
-        static const float _tmp_float_473[2] = {-1.99997   , 1.000000000};
-        static const float _tmp_float_474[2] = {-1.93307352, 0.935891986};
-        ff_acelp_apply_order_2_transfer_function(out_data, synth,
-                                                 _tmp_float_473,
-                                                 _tmp_float_474,
-                                                 0.939805806,
-                                                 ctx->highpass_filt_mem,
-                                                 frame_size);
-    }
+    { const float tmp__0[2] = {-1.99997   , 1.000000000}; { const float tmp__1[2] = {-1.93307352, 0.935891986}; ff_acelp_apply_order_2_transfer_function(out_data, synth,
+                                             tmp__0,
+                                             tmp__1,
+                                             0.939805806,
+                                             ctx->highpass_filt_mem,
+                                             frame_size); } }
 }
 
 static av_cold int sipr_decoder_init(AVCodecContext * avctx)
@@ -497,7 +493,7 @@ static av_cold int sipr_decoder_init(AVCodecContext * avctx)
         else if (avctx->bit_rate > 5750 ) ctx->mode = MODE_6k5;
         else                              ctx->mode = MODE_5k0;
         av_log(avctx, AV_LOG_WARNING,
-               "Invalid block_align: %d. Mode %s guessed based on bitrate: %d\n",
+               "Invalid block_align: %d. Mode %s guessed based on bitrate: %"PRId64"\n",
                avctx->block_align, modes[ctx->mode].mode_name, avctx->bit_rate);
     }
 
@@ -541,16 +537,14 @@ static int sipr_decode_frame(AVCodecContext *avctx, void *data,
         av_log(avctx, AV_LOG_ERROR,
                "Error processing packet: packet size (%d) too small\n",
                avpkt->size);
-        return -1;
+        return AVERROR_INVALIDDATA;
     }
 
     /* get output buffer */
     frame->nb_samples = mode_par->frames_per_packet * subframe_size *
                         mode_par->subframe_count;
-    if ((ret = ff_get_buffer(avctx, frame)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    }
     samples = (float *)frame->data[0];
 
     init_get_bits(&gb, buf, mode_par->bits_per_frame);
@@ -569,27 +563,13 @@ static int sipr_decode_frame(AVCodecContext *avctx, void *data,
 }
 
 AVCodec ff_sipr_decoder = {
-        "sipr", /* name */
-        NULL_IF_CONFIG_SMALL("RealAudio SIPR / ACELP.NET"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_SIPR, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(SiprContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        sipr_decoder_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        sipr_decode_frame, /* decode */
-    };
+    "sipr",
+    NULL_IF_CONFIG_SMALL("RealAudio SIPR / ACELP.NET"),
+    AVMEDIA_TYPE_AUDIO,
+    AV_CODEC_ID_SIPR,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, sizeof(SiprContext),
+    0, 0, 0, 0, 0, sipr_decoder_init,
+    0, 0, sipr_decode_frame,
+
+};

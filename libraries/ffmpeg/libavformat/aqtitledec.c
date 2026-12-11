@@ -43,7 +43,7 @@ static int aqt_probe(AVProbeData *p)
     const char *ptr = p->buf;
 
     if (sscanf(ptr, "-->> %d", &frame) == 1)
-        return AVPROBE_SCORE_MAX / 2;
+        return AVPROBE_SCORE_EXTENSION;
     return 0;
 }
 
@@ -58,10 +58,10 @@ static int aqt_read_header(AVFormatContext *s)
     if (!st)
         return AVERROR(ENOMEM);
     avpriv_set_pts_info(st, 64, aqt->frame_rate.den, aqt->frame_rate.num);
-    st->codec->codec_type = AVMEDIA_TYPE_SUBTITLE;
-    st->codec->codec_id   = AV_CODEC_ID_TEXT;
+    st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
+    st->codecpar->codec_id   = AV_CODEC_ID_TEXT;
 
-    while (!url_feof(s->pb)) {
+    while (!avio_feof(s->pb)) {
         char line[4096];
         int len = ff_get_line(s->pb, line, sizeof(line));
 
@@ -70,7 +70,7 @@ static int aqt_read_header(AVFormatContext *s)
 
         line[strcspn(line, "\r\n")] = 0;
 
-        if (sscanf(line, "-->> %"PRId64, &frame) == 1) {
+        if (sscanf(line, "-->> %"SCNd64, &frame) == 1) {
             new_event = 1;
             pos = avio_tell(s->pb);
             if (sub) {
@@ -81,11 +81,11 @@ static int aqt_read_header(AVFormatContext *s)
             if (!new_event) {
                 sub = ff_subtitles_queue_insert(&aqt->q, "\n", 1, 1);
                 if (!sub)
-                    return AVERROR(ENOMEM);
+                    goto fail;
             }
             sub = ff_subtitles_queue_insert(&aqt->q, line, strlen(line), !new_event);
             if (!sub)
-                return AVERROR(ENOMEM);
+                goto fail;
             if (new_event) {
                 sub->pts = frame;
                 sub->duration = -1;
@@ -95,8 +95,11 @@ static int aqt_read_header(AVFormatContext *s)
         }
     }
 
-    ff_subtitles_queue_finalize(&aqt->q);
+    ff_subtitles_queue_finalize(s, &aqt->q);
     return 0;
+fail:
+    ff_subtitles_queue_clean(&aqt->q);
+    return AVERROR(ENOMEM);
 }
 
 static int aqt_read_packet(AVFormatContext *s, AVPacket *pkt)
@@ -123,34 +126,28 @@ static int aqt_read_close(AVFormatContext *s)
 #define OFFSET(x) offsetof(AQTitleContext, x)
 #define SD AV_OPT_FLAG_SUBTITLE_PARAM|AV_OPT_FLAG_DECODING_PARAM
 static const AVOption aqt_options[] = {
-    { "subfps", "set the movie frame rate", OFFSET(frame_rate), AV_OPT_TYPE_RATIONAL, { 0 }, 0, INT_MAX, SD },
+    { "subfps", "set the movie frame rate", OFFSET(frame_rate), AV_OPT_TYPE_RATIONAL, {0x4039000000000000}, 0, INT_MAX, SD },
     { NULL }
 };
 
 static const AVClass aqt_class = {
-    "aqtdec", /* class_name */
-    av_default_item_name, /* item_name */
-    aqt_options, /* option */
-    LIBAVUTIL_VERSION_INT, /* version */
+    "aqtdec",
+    av_default_item_name,
+    aqt_options,
+    LIBAVUTIL_VERSION_INT,
+
 };
 
 AVInputFormat ff_aqtitle_demuxer = {
-    "aqtitle", /* name */
-    NULL_IF_CONFIG_SMALL("AQTitle subtitles"), /* long_name */
-    0, /* flags */
-    "aqt", /* extensions */
-    0, /* codec_tag */
-    &aqt_class, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(AQTitleContext), /* priv_data_size */
-    aqt_probe, /* read_probe */
-    aqt_read_header, /* read_header */
-    aqt_read_packet, /* read_packet */
-    aqt_read_close, /* read_close */
-    0, /* read_seek */
-    0, /* read_timestamp */
-    0, /* read_play */
-    0, /* read_pause */
-    aqt_read_seek, /* read_seek2 */
+    "aqtitle",
+    NULL_IF_CONFIG_SMALL("AQTitle subtitles"),
+    0, "aqt",
+    0, &aqt_class,
+    0, 0, 0, sizeof(AQTitleContext),
+    aqt_probe,
+    aqt_read_header,
+    aqt_read_packet,
+    aqt_read_close,
+    0, 0, 0, 0, aqt_read_seek,
+
 };

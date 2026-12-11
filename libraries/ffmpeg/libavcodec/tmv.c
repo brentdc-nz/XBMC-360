@@ -35,14 +35,10 @@
 
 #include "cga_data.h"
 
-typedef struct TMVContext {
-    AVFrame pic;
-} TMVContext;
-
 static int tmv_decode_frame(AVCodecContext *avctx, void *data,
                             int *got_frame, AVPacket *avpkt)
 {
-    TMVContext *tmv    = avctx->priv_data;
+    AVFrame *frame     = data;
     const uint8_t *src = avpkt->data;
     uint8_t *dst;
     unsigned char_cols = avctx->width >> 3;
@@ -50,13 +46,8 @@ static int tmv_decode_frame(AVCodecContext *avctx, void *data,
     unsigned x, y, fg, bg, c;
     int ret;
 
-    if (tmv->pic.data[0])
-        avctx->release_buffer(avctx, &tmv->pic);
-
-    if ((ret = ff_get_buffer(avctx, &tmv->pic)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    }
 
     if (avpkt->size < 2*char_rows*char_cols) {
         av_log(avctx, AV_LOG_ERROR,
@@ -65,71 +56,43 @@ static int tmv_decode_frame(AVCodecContext *avctx, void *data,
         return AVERROR_INVALIDDATA;
     }
 
-    tmv->pic.pict_type = AV_PICTURE_TYPE_I;
-    tmv->pic.key_frame = 1;
-    dst                = tmv->pic.data[0];
+    frame->pict_type = AV_PICTURE_TYPE_I;
+    frame->key_frame = 1;
+    dst              = frame->data[0];
 
-    tmv->pic.palette_has_changed = 1;
-    memcpy(tmv->pic.data[1], ff_cga_palette, 16 * 4);
-    memset(tmv->pic.data[1] + 16 * 4, 0, AVPALETTE_SIZE - 16 * 4);
+    frame->palette_has_changed = 1;
+    memcpy(frame->data[1], ff_cga_palette, 16 * 4);
+    memset(frame->data[1] + 16 * 4, 0, AVPALETTE_SIZE - 16 * 4);
 
     for (y = 0; y < char_rows; y++) {
         for (x = 0; x < char_cols; x++) {
             c  = *src++;
             bg = *src  >> 4;
             fg = *src++ & 0xF;
-            ff_draw_pc_font(dst + x * 8, tmv->pic.linesize[0],
+            ff_draw_pc_font(dst + x * 8, frame->linesize[0],
                             avpriv_cga_font, 8, c, fg, bg);
         }
-        dst += tmv->pic.linesize[0] * 8;
+        dst += frame->linesize[0] * 8;
     }
 
     *got_frame = 1;
-    *(AVFrame *)data = tmv->pic;
+
     return avpkt->size;
 }
 
 static av_cold int tmv_decode_init(AVCodecContext *avctx)
 {
-    TMVContext *tmv = avctx->priv_data;
     avctx->pix_fmt = AV_PIX_FMT_PAL8;
-    avcodec_get_frame_defaults(&tmv->pic);
-    return 0;
-}
-
-static av_cold int tmv_decode_close(AVCodecContext *avctx)
-{
-    TMVContext *tmv = avctx->priv_data;
-
-    if (tmv->pic.data[0])
-        avctx->release_buffer(avctx, &tmv->pic);
-
     return 0;
 }
 
 AVCodec ff_tmv_decoder = {
-        "tmv", /* name */
-        NULL_IF_CONFIG_SMALL("8088flex TMV"), /* long_name */
-        AVMEDIA_TYPE_VIDEO, /* type */
-        AV_CODEC_ID_TMV, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(TMVContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        tmv_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        tmv_decode_frame, /* decode */
-        tmv_decode_close, /* close */
-    };
+    "tmv",
+    NULL_IF_CONFIG_SMALL("8088flex TMV"),
+    AVMEDIA_TYPE_VIDEO,
+    AV_CODEC_ID_TMV,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, tmv_decode_init,
+    0, 0, tmv_decode_frame,
+
+};

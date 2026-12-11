@@ -87,16 +87,11 @@ static void decode_block(BigInt *b, char *bitmap, int w, int h, int level)
 }
 
 typedef struct XFaceContext {
-    AVFrame frame;
     uint8_t bitmap[XFACE_PIXELS]; ///< image used internally for decoding
 } XFaceContext;
 
 static av_cold int xface_decode_init(AVCodecContext *avctx)
 {
-    XFaceContext *xface = avctx->priv_data;
-
-    avcodec_get_frame_defaults(&xface->frame);
-
     if (avctx->width || avctx->height) {
         if (avctx->width != XFACE_WIDTH || avctx->height != XFACE_HEIGHT) {
             av_log(avctx, AV_LOG_ERROR,
@@ -113,16 +108,6 @@ static av_cold int xface_decode_init(AVCodecContext *avctx)
     return 0;
 }
 
-static av_cold int xface_decode_close(AVCodecContext *avctx)
-{
-    XFaceContext *xface = avctx->priv_data;
-
-    if (xface->frame.data[0])
-        avctx->release_buffer(avctx, &xface->frame);
-
-    return 0;
-}
-
 static int xface_decode_frame(AVCodecContext *avctx,
                               void *data, int *got_frame,
                               AVPacket *avpkt)
@@ -133,13 +118,10 @@ static int xface_decode_frame(AVCodecContext *avctx,
     BigInt b = {0};
     char *buf;
     int64_t c;
+    AVFrame *frame = data;
 
-    if (xface->frame.data[0])
-        avctx->release_buffer(avctx, &xface->frame);
-    xface->frame.data[0] = NULL;
-    if ((ret = ff_get_buffer(avctx, &xface->frame)) < 0)
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    xface->frame.reference = 0;
 
     for (i = 0, k = 0; avpkt->data[i] && i < avpkt->size; i++) {
         c = avpkt->data[i];
@@ -173,7 +155,7 @@ static int xface_decode_frame(AVCodecContext *avctx,
     ff_xface_generate_face(xface->bitmap, xface->bitmap);
 
     /* convert image from 1=black 0=white bitmap to MONOWHITE */
-    buf = xface->frame.data[0];
+    buf = frame->data[0];
     for (i = 0, j = 0, k = 0, byte = 0; i < XFACE_PIXELS; i++) {
         byte += xface->bitmap[i];
         if (k == 7) {
@@ -185,40 +167,25 @@ static int xface_decode_frame(AVCodecContext *avctx,
         }
         if (j == XFACE_WIDTH/8) {
             j = 0;
-            buf += xface->frame.linesize[0];
+            buf += frame->linesize[0];
         }
     }
 
     *got_frame = 1;
-    *(AVFrame*)data = xface->frame;
 
     return avpkt->size;
 }
 
-static const enum AVPixelFormat _ff_xfacedec_fmts_172[] = { AV_PIX_FMT_MONOWHITE, AV_PIX_FMT_NONE };
+static const enum AVPixelFormat tmp__0[] = { AV_PIX_FMT_MONOWHITE, AV_PIX_FMT_NONE };
+
 AVCodec ff_xface_decoder = {
-        "xface", /* name */
-        NULL_IF_CONFIG_SMALL("X-face image"), /* long_name */
-        AVMEDIA_TYPE_VIDEO, /* type */
-        AV_CODEC_ID_XFACE, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        _ff_xfacedec_fmts_172, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(XFaceContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        xface_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        xface_decode_frame, /* decode */
-        xface_decode_close, /* close */
-    };
+    "xface",
+    NULL_IF_CONFIG_SMALL("X-face image"),
+    AVMEDIA_TYPE_VIDEO,
+    AV_CODEC_ID_XFACE,
+    0, 0, tmp__0,
+    0, 0, 0, 0, 0, 0, 0, sizeof(XFaceContext),
+    0, 0, 0, 0, 0, xface_decode_init,
+    0, 0, xface_decode_frame,
+
+};

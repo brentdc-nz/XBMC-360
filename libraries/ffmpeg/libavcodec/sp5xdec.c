@@ -25,6 +25,7 @@
  */
 
 #include "avcodec.h"
+#include "internal.h"
 #include "mjpeg.h"
 #include "mjpegdec.h"
 #include "sp5x.h"
@@ -95,57 +96,33 @@ static int sp5x_decode_frame(AVCodecContext *avctx,
 
 #if CONFIG_SP5X_DECODER
 AVCodec ff_sp5x_decoder = {
-        "sp5x", /* name */
-        NULL_IF_CONFIG_SMALL("Sunplus JPEG (SP5X)"), /* long_name */
-        AVMEDIA_TYPE_VIDEO, /* type */
-        AV_CODEC_ID_SP5X, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        3, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(MJpegDecodeContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        ff_mjpeg_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        sp5x_decode_frame, /* decode */
-        ff_mjpeg_decode_end, /* close */
-    };
+    "sp5x",
+    NULL_IF_CONFIG_SMALL("Sunplus JPEG (SP5X)"),
+    AVMEDIA_TYPE_VIDEO,
+    AV_CODEC_ID_SP5X,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 3,
+    0, 0, 0, sizeof(MJpegDecodeContext),
+    0, 0, 0, 0, 0, ff_mjpeg_decode_init,
+    0, 0, sp5x_decode_frame,
+    ff_mjpeg_decode_end,
+    0, 0, 0, 0, FF_CODEC_CAP_INIT_THREADSAFE,
+
+};
 #endif
 #if CONFIG_AMV_DECODER
 AVCodec ff_amv_decoder = {
-        "amv", /* name */
-        NULL_IF_CONFIG_SMALL("AMV Video"), /* long_name */
-        AVMEDIA_TYPE_VIDEO, /* type */
-        AV_CODEC_ID_AMV, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(MJpegDecodeContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        ff_mjpeg_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        sp5x_decode_frame, /* decode */
-        ff_mjpeg_decode_end, /* close */
-    };
+    "amv",
+    NULL_IF_CONFIG_SMALL("AMV Video"),
+    AVMEDIA_TYPE_VIDEO,
+    AV_CODEC_ID_AMV,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 3,
+    0, 0, 0, sizeof(MJpegDecodeContext),
+    0, 0, 0, 0, 0, ff_mjpeg_decode_init,
+    0, 0, sp5x_decode_frame,
+    ff_mjpeg_decode_end,
+    0, 0, 0, 0, FF_CODEC_CAP_INIT_THREADSAFE,
+
+};
 #endif

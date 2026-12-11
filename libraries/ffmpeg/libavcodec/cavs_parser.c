@@ -98,10 +98,10 @@ static int cavsvideo_parse(AVCodecParserContext *s,
 }
 
 AVCodecParser ff_cavsvideo_parser = {
-        { AV_CODEC_ID_CAVS }, /* codec_ids */
-        sizeof(ParseContext), /* priv_data_size */
-        0, /* parser_init */
-        cavsvideo_parse, /* parser_parse */
-        ff_parse_close, /* parser_close */
-        ff_mpeg4video_split, /* split */
-    };
+    { AV_CODEC_ID_CAVS },
+    sizeof(ParseContext),
+    0, cavsvideo_parse,
+    ff_parse_close,
+    ff_mpeg4video_split,
+
+};

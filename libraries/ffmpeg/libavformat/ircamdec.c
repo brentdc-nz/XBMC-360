@@ -20,6 +20,7 @@
  */
 
 #include "libavutil/intreadwrite.h"
+#include "libavcodec/internal.h"
 #include "avformat.h"
 #include "internal.h"
 #include "pcm.h"
@@ -85,37 +86,34 @@ static int ircam_read_header(AVFormatContext *s)
     if (!st)
         return AVERROR(ENOMEM);
 
-    st->codec->codec_type  = AVMEDIA_TYPE_AUDIO;
-    st->codec->channels    = channels;
-    st->codec->sample_rate = sample_rate;
+    st->codecpar->codec_type  = AVMEDIA_TYPE_AUDIO;
+    st->codecpar->channels    = channels;
+    if (st->codecpar->channels > FF_SANE_NB_CHANNELS)
+        return AVERROR(ENOSYS);
+    st->codecpar->sample_rate = sample_rate;
 
-    st->codec->codec_id = ff_codec_get_id(tags, tag);
-    if (st->codec->codec_id == AV_CODEC_ID_NONE) {
-        av_log(s, AV_LOG_ERROR, "unknown tag %X\n", tag);
+    st->codecpar->codec_id = ff_codec_get_id(tags, tag);
+    if (st->codecpar->codec_id == AV_CODEC_ID_NONE) {
+        av_log(s, AV_LOG_ERROR, "unknown tag %"PRIx32"\n", tag);
         return AVERROR_INVALIDDATA;
     }
 
-    st->codec->bits_per_coded_sample = av_get_bits_per_sample(st->codec->codec_id);
-    st->codec->block_align = st->codec->bits_per_coded_sample * st->codec->channels / 8;
-    avpriv_set_pts_info(st, 64, 1, st->codec->sample_rate);
+    st->codecpar->bits_per_coded_sample = av_get_bits_per_sample(st->codecpar->codec_id);
+    st->codecpar->block_align = st->codecpar->bits_per_coded_sample * st->codecpar->channels / 8;
+    avpriv_set_pts_info(st, 64, 1, st->codecpar->sample_rate);
     avio_skip(s->pb, 1008);
 
     return 0;
 }
 
 AVInputFormat ff_ircam_demuxer = {
-    "ircam", /* name */
-    NULL_IF_CONFIG_SMALL("Berkeley/IRCAM/CARL Sound Format"), /* long_name */
-    AVFMT_GENERIC_INDEX, /* flags */
-    "sf,ircam", /* extensions */
-    0, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    0, /* priv_data_size */
-    ircam_probe, /* read_probe */
-    ircam_read_header, /* read_header */
-    ff_pcm_read_packet, /* read_packet */
-    0, /* read_close */
-    ff_pcm_read_seek, /* read_seek */
+    "ircam",
+    NULL_IF_CONFIG_SMALL("Berkeley/IRCAM/CARL Sound Format"),
+    AVFMT_GENERIC_INDEX,
+    "sf,ircam",
+    0, 0, 0, 0, 0, 0, ircam_probe,
+    ircam_read_header,
+    ff_pcm_read_packet,
+    0, ff_pcm_read_seek,
+
 };

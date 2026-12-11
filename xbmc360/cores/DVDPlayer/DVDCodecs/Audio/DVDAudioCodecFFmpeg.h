@@ -3,6 +3,8 @@
 
 #include "DVDAudioCodec.h"
 
+#include <vector>
+
 extern "C"
 {
 #include "libswresample/swresample.h"
@@ -27,12 +29,20 @@ public:
 	virtual int GetBitRate();
 
 protected:
+	void ClearFrames();
+
 	AVCodecContext* m_pCodecContext;
 	SwrContext*     m_pConvert;
-	enum AVSampleFormat m_iSampleFormat; // FFmpeg 1.2: renamed from SampleFormat
+	enum AVSampleFormat m_iSampleFormat;
 
 	AVFrame* m_pFrame1;
 	int   m_iBufferSize1;
+
+	// Frames decoded from the packets, handed out one per Decode call (FFmpeg 4 takes a
+	// whole packet at a time, and one packet can decode to several frames)
+	std::vector<AVFrame*> m_frames;
+	// FFmpeg 4: the decoder has returned AVERROR_EOF and gives no more until flushed
+	bool  m_eof;
 
 	BYTE *m_pBuffer2;
 	int   m_iBufferSize2;

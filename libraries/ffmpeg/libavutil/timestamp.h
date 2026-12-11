@@ -43,7 +43,7 @@
 static inline char *av_ts_make_string(char *buf, int64_t ts)
 {
     if (ts == AV_NOPTS_VALUE) snprintf(buf, AV_TS_MAX_STRING_SIZE, "NOPTS");
-    else                      snprintf(buf, AV_TS_MAX_STRING_SIZE, "%"PRId64"", ts);
+    else                      snprintf(buf, AV_TS_MAX_STRING_SIZE, "%" PRId64, ts);
     return buf;
 }
 
@@ -51,13 +51,13 @@ static inline char *av_ts_make_string(char *buf, int64_t ts)
  * Convenience macro, the return value should be used only directly in
  * function arguments but never stand-alone.
  */
-/* C89: compound literals not available, use a static buffer instead */
-static __inline char *av_ts2str_buf(int64_t ts) {
-    static char _av_ts2str_buf[AV_TS_MAX_STRING_SIZE];
-    memset(_av_ts2str_buf, 0, sizeof(_av_ts2str_buf));
-    return av_ts_make_string(_av_ts2str_buf, ts);
-}
-#define av_ts2str(ts) av_ts2str_buf(ts)
+#ifdef _XBOX
+/* Xbox 360: C89 has no compound literals */
+#include "xbox360/compat.h"
+#define av_ts2str(ts) av_ts_make_string(avpriv_xbox360_strbuf(), ts)
+#else
+#define av_ts2str(ts) av_ts_make_string((char[AV_TS_MAX_STRING_SIZE]){0}, ts)
+#endif
 
 /**
  * Fill the provided buffer with a string containing a timestamp time
@@ -79,12 +79,10 @@ static inline char *av_ts_make_time_string(char *buf, int64_t ts, AVRational *tb
  * Convenience macro, the return value should be used only directly in
  * function arguments but never stand-alone.
  */
-/* C89: compound literals not available, use a static buffer instead */
-static __inline char *av_ts2timestr_buf(int64_t ts, AVRational *tb) {
-    static char _av_ts2timestr_buf[AV_TS_MAX_STRING_SIZE];
-    memset(_av_ts2timestr_buf, 0, sizeof(_av_ts2timestr_buf));
-    return av_ts_make_time_string(_av_ts2timestr_buf, ts, tb);
-}
-#define av_ts2timestr(ts, tb) av_ts2timestr_buf(ts, tb)
+#ifdef _XBOX
+#define av_ts2timestr(ts, tb) av_ts_make_time_string(avpriv_xbox360_strbuf(), ts, tb)
+#else
+#define av_ts2timestr(ts, tb) av_ts_make_time_string((char[AV_TS_MAX_STRING_SIZE]){0}, ts, tb)
+#endif
 
 #endif /* AVUTIL_TIMESTAMP_H */

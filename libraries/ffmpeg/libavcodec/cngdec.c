@@ -22,6 +22,8 @@
 #include <math.h>
 
 #include "libavutil/common.h"
+#include "libavutil/ffmath.h"
+#include "libavutil/intreadwrite.h"
 #include "avcodec.h"
 #include "celp_filters.h"
 #include "internal.h"
@@ -41,11 +43,11 @@ typedef struct CNGContext {
 static av_cold int cng_decode_close(AVCodecContext *avctx)
 {
     CNGContext *p = avctx->priv_data;
-    av_free(p->refl_coef);
-    av_free(p->target_refl_coef);
-    av_free(p->lpc_coef);
-    av_free(p->filter_out);
-    av_free(p->excitation);
+    av_freep(&p->refl_coef);
+    av_freep(&p->target_refl_coef);
+    av_freep(&p->lpc_coef);
+    av_freep(&p->filter_out);
+    av_freep(&p->excitation);
     return 0;
 }
 
@@ -59,12 +61,12 @@ static av_cold int cng_decode_init(AVCodecContext *avctx)
 
     p->order            = 12;
     avctx->frame_size   = 640;
-    p->refl_coef        = av_mallocz(p->order * sizeof(*p->refl_coef));
-    p->target_refl_coef = av_mallocz(p->order * sizeof(*p->target_refl_coef));
-    p->lpc_coef         = av_mallocz(p->order * sizeof(*p->lpc_coef));
-    p->filter_out       = av_mallocz((avctx->frame_size + p->order) *
+    p->refl_coef        = av_mallocz_array(p->order, sizeof(*p->refl_coef));
+    p->target_refl_coef = av_mallocz_array(p->order, sizeof(*p->target_refl_coef));
+    p->lpc_coef         = av_mallocz_array(p->order, sizeof(*p->lpc_coef));
+    p->filter_out       = av_mallocz_array(avctx->frame_size + p->order,
                                      sizeof(*p->filter_out));
-    p->excitation       = av_mallocz(avctx->frame_size * sizeof(*p->excitation));
+    p->excitation       = av_mallocz_array(avctx->frame_size, sizeof(*p->excitation));
     if (!p->refl_coef || !p->target_refl_coef || !p->lpc_coef ||
         !p->filter_out || !p->excitation) {
         cng_decode_close(avctx);
@@ -112,11 +114,16 @@ static int cng_decode_frame(AVCodecContext *avctx, void *data,
 
     if (avpkt->size) {
         int dbov = -avpkt->data[0];
-        p->target_energy = 1081109975 * pow(10, dbov / 10.0) * 0.75;
+        p->target_energy = 1081109975 * ff_exp10(dbov / 10.0) * 0.75;
         memset(p->target_refl_coef, 0, p->order * sizeof(*p->target_refl_coef));
         for (i = 0; i < FFMIN(avpkt->size - 1, p->order); i++) {
             p->target_refl_coef[i] = (avpkt->data[1 + i] - 127) / 128.0;
         }
+    }
+
+    if (avctx->internal->skip_samples > 10 * avctx->frame_size) {
+        avctx->internal->skip_samples = 0;
+        return AVERROR_INVALIDDATA;
     }
 
     if (p->inited) {
@@ -142,13 +149,11 @@ static int cng_decode_frame(AVCodecContext *avctx, void *data,
                                  p->excitation, avctx->frame_size, p->order);
 
     frame->nb_samples = avctx->frame_size;
-    if ((ret = ff_get_buffer(avctx, frame)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    }
     buf_out = (int16_t *)frame->data[0];
     for (i = 0; i < avctx->frame_size; i++)
-        buf_out[i] = p->filter_out[i + p->order];
+        buf_out[i] = av_clip_int16(p->filter_out[i + p->order]);
     memcpy(p->filter_out, p->filter_out + avctx->frame_size,
            p->order * sizeof(*p->filter_out));
 
@@ -157,32 +162,20 @@ static int cng_decode_frame(AVCodecContext *avctx, void *data,
     return buf_size;
 }
 
-static const enum AVSampleFormat _ff_cngdec_fmts_28[] = { AV_SAMPLE_FMT_S16,
+static const enum AVSampleFormat tmp__0[] = { AV_SAMPLE_FMT_S16,
                                                      AV_SAMPLE_FMT_NONE };
+
 AVCodec ff_comfortnoise_decoder = {
-        "comfortnoise", /* name */
-        NULL_IF_CONFIG_SMALL("RFC 3389 comfort noise generator"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_COMFORT_NOISE, /* id */
-        CODEC_CAP_DELAY | CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        _ff_cngdec_fmts_28, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(CNGContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        cng_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        cng_decode_frame, /* decode */
-        cng_decode_close, /* close */
-        cng_decode_flush, /* flush */
-    };
+    "comfortnoise",
+    NULL_IF_CONFIG_SMALL("RFC 3389 comfort noise generator"),
+    AVMEDIA_TYPE_AUDIO,
+    AV_CODEC_ID_COMFORT_NOISE,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, tmp__0,
+    0, 0, 0, 0, 0, sizeof(CNGContext),
+    0, 0, 0, 0, 0, cng_decode_init,
+    0, 0, cng_decode_frame,
+    cng_decode_close,
+    0, 0, 0, cng_decode_flush,
+
+};

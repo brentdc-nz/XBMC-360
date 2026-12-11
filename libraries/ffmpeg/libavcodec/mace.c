@@ -226,8 +226,8 @@ static void chomp6(ChannelData *chd, int16_t *output, uint8_t val, int tab_idx)
 
 static av_cold int mace_decode_init(AVCodecContext * avctx)
 {
-    if (avctx->channels > 2 || avctx->channels <= 0)
-        return -1;
+    if (avctx->channels > 2 || avctx->channels < 1)
+        return AVERROR(EINVAL);
     avctx->sample_fmt = AV_SAMPLE_FMT_S16P;
 
     return 0;
@@ -244,12 +244,17 @@ static int mace_decode_frame(AVCodecContext *avctx, void *data,
     int i, j, k, l, ret;
     int is_mace3 = (avctx->codec_id == AV_CODEC_ID_MACE3);
 
+    if (buf_size % (avctx->channels << is_mace3)) {
+        av_log(avctx, AV_LOG_ERROR, "buffer size %d is odd\n", buf_size);
+        buf_size -= buf_size % (avctx->channels << is_mace3);
+        if (!buf_size)
+            return AVERROR_INVALIDDATA;
+    }
+
     /* get output buffer */
     frame->nb_samples = 3 * (buf_size << (1 - is_mace3)) / avctx->channels;
-    if ((ret = ff_get_buffer(avctx, frame)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    }
     samples = (int16_t **)frame->extended_data;
 
     for(i = 0; i < avctx->channels; i++) {
@@ -279,58 +284,34 @@ static int mace_decode_frame(AVCodecContext *avctx, void *data,
     return buf_size;
 }
 
-static const enum AVSampleFormat _ff_mace_fmts_90[] = { AV_SAMPLE_FMT_S16P,
+static const enum AVSampleFormat tmp__0[] = { AV_SAMPLE_FMT_S16P,
                                                       AV_SAMPLE_FMT_NONE };
-AVCodec ff_mace3_decoder = {
-        "mace3", /* name */
-        NULL_IF_CONFIG_SMALL("MACE (Macintosh Audio Compression/Expansion) 3:1"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_MACE3, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        _ff_mace_fmts_90, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(MACEContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        mace_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        mace_decode_frame, /* decode */
-    };
 
-static const enum AVSampleFormat _ff_mace_fmts_91[] = { AV_SAMPLE_FMT_S16P,
+AVCodec ff_mace3_decoder = {
+    "mace3",
+    NULL_IF_CONFIG_SMALL("MACE (Macintosh Audio Compression/Expansion) 3:1"),
+    AVMEDIA_TYPE_AUDIO,
+    AV_CODEC_ID_MACE3,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, tmp__0,
+    0, 0, 0, 0, 0, sizeof(MACEContext),
+    0, 0, 0, 0, 0, mace_decode_init,
+    0, 0, mace_decode_frame,
+
+};
+
+static const enum AVSampleFormat tmp__1[] = { AV_SAMPLE_FMT_S16P,
                                                       AV_SAMPLE_FMT_NONE };
+
 AVCodec ff_mace6_decoder = {
-        "mace6", /* name */
-        NULL_IF_CONFIG_SMALL("MACE (Macintosh Audio Compression/Expansion) 6:1"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_MACE6, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        _ff_mace_fmts_91, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(MACEContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        mace_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        mace_decode_frame, /* decode */
-    };
+    "mace6",
+    NULL_IF_CONFIG_SMALL("MACE (Macintosh Audio Compression/Expansion) 6:1"),
+    AVMEDIA_TYPE_AUDIO,
+    AV_CODEC_ID_MACE6,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, tmp__1,
+    0, 0, 0, 0, 0, sizeof(MACEContext),
+    0, 0, 0, 0, 0, mace_decode_init,
+    0, 0, mace_decode_frame,
+
+};

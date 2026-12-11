@@ -39,7 +39,7 @@ static int pjs_probe(AVProbeData *p)
     int64_t start, end;
     const unsigned char *ptr = p->buf;
 
-    if (sscanf(ptr, "%"PRId64",%"PRId64",%c", &start, &end, &c) == 3) {
+    if (sscanf(ptr, "%"SCNd64",%"SCNd64",%c", &start, &end, &c) == 3) {
         size_t q1pos = strcspn(ptr, "\"");
         size_t q2pos = q1pos + strcspn(ptr + q1pos + 1, "\"") + 1;
         if (strcspn(ptr, "\r\n") > q2pos)
@@ -52,8 +52,11 @@ static int64_t read_ts(char **line, int *duration)
 {
     int64_t start, end;
 
-    if (sscanf(*line, "%"PRId64",%"PRId64, &start, &end) == 2) {
-        *line += strcspn(*line, "\"") + 1;
+    if (sscanf(*line, "%"SCNd64",%"SCNd64, &start, &end) == 2) {
+        *line += strcspn(*line, "\"");
+        *line += !!**line;
+        if (end < start || end - (uint64_t)start > INT_MAX)
+            return AV_NOPTS_VALUE;
         *duration = end - start;
         return start;
     }
@@ -69,10 +72,10 @@ static int pjs_read_header(AVFormatContext *s)
     if (!st)
         return AVERROR(ENOMEM);
     avpriv_set_pts_info(st, 64, 1, 10);
-    st->codec->codec_type = AVMEDIA_TYPE_SUBTITLE;
-    st->codec->codec_id   = AV_CODEC_ID_PJS;
+    st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
+    st->codecpar->codec_id   = AV_CODEC_ID_PJS;
 
-    while (!url_feof(s->pb)) {
+    while (!avio_feof(s->pb)) {
         char line[4096];
         char *p = line;
         const int64_t pos = avio_tell(s->pb);
@@ -91,15 +94,17 @@ static int pjs_read_header(AVFormatContext *s)
 
             p[strcspn(p, "\"")] = 0;
             sub = ff_subtitles_queue_insert(&pjs->q, p, strlen(p), 0);
-            if (!sub)
+            if (!sub) {
+                ff_subtitles_queue_clean(&pjs->q);
                 return AVERROR(ENOMEM);
+            }
             sub->pos = pos;
             sub->pts = pts_start;
             sub->duration = duration;
         }
     }
 
-    ff_subtitles_queue_finalize(&pjs->q);
+    ff_subtitles_queue_finalize(s, &pjs->q);
     return res;
 }
 
@@ -125,22 +130,14 @@ static int pjs_read_close(AVFormatContext *s)
 }
 
 AVInputFormat ff_pjs_demuxer = {
-    "pjs", /* name */
-    NULL_IF_CONFIG_SMALL("PJS (Phoenix Japanimation Society) subtitles"), /* long_name */
-    0, /* flags */
-    "pjs", /* extensions */
-    0, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(PJSContext), /* priv_data_size */
-    pjs_probe, /* read_probe */
-    pjs_read_header, /* read_header */
-    pjs_read_packet, /* read_packet */
-    pjs_read_close, /* read_close */
-    0, /* read_seek */
-    0, /* read_timestamp */
-    0, /* read_play */
-    0, /* read_pause */
-    pjs_read_seek, /* read_seek2 */
+    "pjs",
+    NULL_IF_CONFIG_SMALL("PJS (Phoenix Japanimation Society) subtitles"),
+    0, "pjs",
+    0, 0, 0, 0, 0, sizeof(PJSContext),
+    pjs_probe,
+    pjs_read_header,
+    pjs_read_packet,
+    pjs_read_close,
+    0, 0, 0, 0, pjs_read_seek,
+
 };

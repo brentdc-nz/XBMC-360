@@ -46,11 +46,11 @@ static int read_header(AVFormatContext *s)
         return AVERROR(ENOMEM);
 
 
-    st->codec->codec_type = AVMEDIA_TYPE_VIDEO;
-    st->codec->codec_tag  = avio_rl32(s->pb);
-    st->codec->codec_id   = ff_codec_get_id(ff_codec_bmp_tags, st->codec->codec_tag);
-    st->codec->width      = avio_rl16(s->pb);
-    st->codec->height     = avio_rl16(s->pb);
+    st->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
+    st->codecpar->codec_tag  = avio_rl32(s->pb);
+    st->codecpar->codec_id   = ff_codec_get_id(ff_codec_bmp_tags, st->codecpar->codec_tag);
+    st->codecpar->width      = avio_rl16(s->pb);
+    st->codecpar->height     = avio_rl16(s->pb);
     time_base.den         = avio_rl32(s->pb);
     time_base.num         = avio_rl32(s->pb);
     st->duration          = avio_rl64(s->pb);
@@ -80,18 +80,15 @@ static int read_packet(AVFormatContext *s, AVPacket *pkt)
     return ret;
 }
 
-static const AVCodecTag *const _ff_ivfdec_tags_14[] = { ff_codec_bmp_tags, 0 };
+static const AVCodecTag* const tmp__0[] = { ff_codec_bmp_tags, 0 };
+
 AVInputFormat ff_ivf_demuxer = {
-    "ivf", /* name */
-    NULL_IF_CONFIG_SMALL("On2 IVF"), /* long_name */
-    AVFMT_GENERIC_INDEX, /* flags */
-    0, /* extensions */
-    _ff_ivfdec_tags_14, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    0, /* priv_data_size */
-    probe, /* read_probe */
-    read_header, /* read_header */
-    read_packet, /* read_packet */
+    "ivf",
+    NULL_IF_CONFIG_SMALL("On2 IVF"),
+    AVFMT_GENERIC_INDEX,
+    0, tmp__0,
+    0, 0, 0, 0, 0, probe,
+    read_header,
+    read_packet,
+
 };

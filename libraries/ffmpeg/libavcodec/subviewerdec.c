@@ -43,58 +43,36 @@ static int subviewer_event_to_ass(AVBPrint *buf, const char *p)
         }
     }
 
-    av_bprintf(buf, "\r\n");
     return 0;
 }
 
 static int subviewer_decode_frame(AVCodecContext *avctx,
                                   void *data, int *got_sub_ptr, AVPacket *avpkt)
 {
-    char c;
+    int ret = 0;
     AVSubtitle *sub = data;
     const char *ptr = avpkt->data;
+    FFASSDecoderContext *s = avctx->priv_data;
     AVBPrint buf;
 
-    /* To be removed later */
-    if (ptr && sscanf(ptr, "%*u:%*u:%*u.%*u,%*u:%*u:%*u.%*u%c", &c) == 1) {
-        av_log(avctx, AV_LOG_ERROR, "AVPacket is not clean (contains timing "
-               "information). You need to upgrade your libavformat or "
-               "sanitize your packet.\n");
-        return AVERROR_INVALIDDATA;
-    }
-
     av_bprint_init(&buf, 0, AV_BPRINT_SIZE_UNLIMITED);
-    // note: no need to rescale pts & duration since they are in the same
-    // timebase as ASS (1/100)
     if (ptr && avpkt->size > 0 && !subviewer_event_to_ass(&buf, ptr))
-        ff_ass_add_rect(sub, buf.str, avpkt->pts, avpkt->duration, 0);
-    *got_sub_ptr = sub->num_rects > 0;
+        ret = ff_ass_add_rect(sub, buf.str, s->readorder++, 0, NULL, NULL);
     av_bprint_finalize(&buf, NULL);
+    if (ret < 0)
+        return ret;
+    *got_sub_ptr = sub->num_rects > 0;
     return avpkt->size;
 }
 
 AVCodec ff_subviewer_decoder = {
-        "subviewer", /* name */
-        NULL_IF_CONFIG_SMALL("SubViewer subtitle"), /* long_name */
-        AVMEDIA_TYPE_SUBTITLE, /* type */
-        AV_CODEC_ID_SUBVIEWER, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        0, /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        ff_ass_subtitle_header_default, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        subviewer_decode_frame, /* decode */
-    };
+    "subviewer",
+    NULL_IF_CONFIG_SMALL("SubViewer subtitle"),
+    AVMEDIA_TYPE_SUBTITLE,
+    AV_CODEC_ID_SUBVIEWER,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sizeof(FFASSDecoderContext),
+    0, 0, 0, 0, 0, ff_ass_subtitle_header_default,
+    0, 0, subviewer_decode_frame,
+    0, 0, 0, 0, ff_ass_decoder_flush,
+
+};

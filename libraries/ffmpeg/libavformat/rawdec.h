@@ -30,7 +30,7 @@ typedef struct FFRawVideoDemuxerContext {
     const AVClass *class;     /**< Class for private options. */
     char *video_size;         /**< String describing video size, set by a private option. */
     char *pixel_format;       /**< Set by a private option. */
-    char *framerate;          /**< String describing framerate, set by a private option. */
+    AVRational framerate;     /**< AVRational describing framerate, set by a private option. */
 } FFRawVideoDemuxerContext;
 
 extern const AVOption ff_rawvideo_options[];
@@ -41,29 +41,59 @@ int ff_raw_audio_read_header(AVFormatContext *s);
 
 int ff_raw_video_read_header(AVFormatContext *s);
 
+int ff_raw_data_read_header(AVFormatContext *s);
+
 #define FF_RAWVIDEO_DEMUXER_CLASS(name)\
 static const AVClass name ## _demuxer_class = {\
-    /* class_name */ #name " demuxer",\
-    /* item_name */ av_default_item_name,\
-    /* option */ ff_rawvideo_options,\
-    /* version */ LIBAVUTIL_VERSION_INT,\
+    #name " demuxer",\
+    av_default_item_name,\
+    ff_rawvideo_options,\
+    LIBAVUTIL_VERSION_INT,\
+\
+};
+
+#define FF_DEF_RAWVIDEO_DEMUXER2(shortname, longname, probe, ext, id, flag)\
+FF_RAWVIDEO_DEMUXER_CLASS(shortname)\
+AVInputFormat ff_ ## shortname ## _demuxer = {\
+    #shortname,\
+    NULL_IF_CONFIG_SMALL(longname),\
+    flag,\
+    ext,\
+    0, &shortname ## _demuxer_class,\
+    0, 0, id,\
+    sizeof(FFRawVideoDemuxerContext),\
+    probe,\
+    ff_raw_video_read_header,\
+    ff_raw_read_partial_packet,\
+\
 };
 
 #define FF_DEF_RAWVIDEO_DEMUXER(shortname, longname, probe, ext, id)\
+FF_DEF_RAWVIDEO_DEMUXER2(shortname, longname, probe, ext, id, AVFMT_GENERIC_INDEX)
+
+#define FF_RAWSUB_DEMUXER_CLASS(name)\
+static const AVClass name ## _demuxer_class = {\
+    #name " demuxer",\
+    av_default_item_name,\
+    NULL,\
+    LIBAVUTIL_VERSION_INT,\
+\
+};
+
+#define FF_DEF_RAWSUB_DEMUXER(shortname, longname, probe, ext, id, flag)\
 FF_RAWVIDEO_DEMUXER_CLASS(shortname)\
 AVInputFormat ff_ ## shortname ## _demuxer = {\
-    /* name */           #shortname,\
-    /* long_name */      NULL_IF_CONFIG_SMALL(longname),\
-    /* flags */          AVFMT_GENERIC_INDEX,\
-    /* extensions */     ext,\
-    /* codec_tag */      0,\
-    /* priv_class */     &shortname ## _demuxer_class,\
-    /* next */           0,\
-    /* raw_codec_id */   id,\
-    /* priv_data_size */ sizeof(FFRawVideoDemuxerContext),\
-    /* read_probe */     probe,\
-    /* read_header */    ff_raw_video_read_header,\
-    /* read_packet */    ff_raw_read_partial_packet,\
+    #shortname,\
+    NULL_IF_CONFIG_SMALL(longname),\
+    flag,\
+    ext,\
+    0, &shortname ## _demuxer_class,\
+    0, 0, id,\
+    0,\
+    probe,\
+    ff_raw_data_read_header,\
+    ff_raw_read_partial_packet,\
+\
 };
 
 #endif /* AVFORMAT_RAWDEC_H */

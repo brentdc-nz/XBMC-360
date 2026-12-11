@@ -26,7 +26,6 @@
  */
 
 #include "avassert.h"
-//#include <math.h>
 #include <limits.h>
 
 #include "common.h"
@@ -45,7 +44,7 @@ int av_reduce(int *dst_num, int *dst_den,
         den = FFABS(den) / gcd;
     }
     if (num <= max && den <= max) {
-        a1 = av_make_q(num, den);
+        { AVRational tmp__0 = { num, den }; a1 = tmp__0; }
         den = 0;
     }
 
@@ -60,16 +59,17 @@ int av_reduce(int *dst_num, int *dst_den,
             if (a1.den) x = FFMIN(x, (max - a0.den) / a1.den);
 
             if (den * (2 * x * a1.den + a0.den) > num * a1.den)
-                a1 = av_make_q(x * a1.num + a0.num, x * a1.den + a0.den);
+                { AVRational tmp__1 = { x * a1.num + a0.num, x * a1.den + a0.den }; a1 = tmp__1; }
             break;
         }
 
         a0  = a1;
-        a1  = av_make_q(a2n, a2d);
+        { AVRational tmp__2 = { a2n, a2d }; a1  = tmp__2; }
         num = den;
         den = next_den;
     }
     av_assert2(av_gcd(a1.num, a1.den) <= 1U);
+    av_assert2(a1.num <= max && a1.den <= max);
 
     *dst_num = sign ? -a1.num : a1.num;
     *dst_den = a1.den;
@@ -87,7 +87,7 @@ AVRational av_mul_q(AVRational b, AVRational c)
 
 AVRational av_div_q(AVRational b, AVRational c)
 {
-    return av_mul_q(b, av_make_q(c.den, c.num));
+    { AVRational tmp__3 = { c.den, c.num }; return av_mul_q(b, tmp__3); }
 }
 
 AVRational av_add_q(AVRational b, AVRational c) {
@@ -100,22 +100,26 @@ AVRational av_add_q(AVRational b, AVRational c) {
 
 AVRational av_sub_q(AVRational b, AVRational c)
 {
-    return av_add_q(b, av_make_q(-c.num, c.den));
+    { AVRational tmp__4 = { -c.num, c.den }; return av_add_q(b, tmp__4); }
 }
 
 AVRational av_d2q(double d, int max)
 {
     AVRational a;
-#define LOG2  0.69314718055994530941723212145817656807550013436025
     int exponent;
     int64_t den;
     if (isnan(d))
-        return av_make_q(0, 0);
-    if (isinf(d))
-        return av_make_q(d < 0 ? -1 : 1, 0);
-    exponent = FFMAX( (int)(log(fabs(d) + 1e-20)/LOG2), 0);
+        { AVRational tmp__5 = { 0,0 }; return tmp__5; }
+    if (fabs(d) > INT_MAX + 3LL)
+        { AVRational tmp__6 = { d < 0 ? -1 : 1, 0 }; return tmp__6; }
+    frexp(d, &exponent);
+    exponent = FFMAX(exponent-1, 0);
     den = 1LL << (61 - exponent);
-    av_reduce(&a.num, &a.den, (int64_t)(d * den + 0.5), den, max);
+    // (int64_t)rint() and llrint() do not work with gcc on ia64 and sparc64,
+    // see Ticket2713 for affected gcc/glibc versions
+    av_reduce(&a.num, &a.den, floor(d * den + 0.5), den, max);
+    if ((!a.num || !a.den) && d && max>0 && max<INT_MAX)
+        av_reduce(&a.num, &a.den, floor(d * den + 0.5), den, INT_MAX);
 
     return a;
 }
@@ -145,30 +149,36 @@ int av_find_nearest_q_idx(AVRational q, const AVRational* q_list)
     return nearest_q_idx;
 }
 
-#ifdef TEST
-int main(void)
-{
-    AVRational a,b,r;
-    for (a.num = -2; a.num <= 2; a.num++) {
-        for (a.den = -2; a.den <= 2; a.den++) {
-            for (b.num = -2; b.num <= 2; b.num++) {
-                for (b.den = -2; b.den <= 2; b.den++) {
-                    int c = av_cmp_q(a,b);
-                    double d = av_q2d(a) == av_q2d(b) ?
-                               0 : (av_q2d(a) - av_q2d(b));
-                    if (d > 0)       d = 1;
-                    else if (d < 0)  d = -1;
-                    else if (d != d) d = INT_MIN;
-                    if (c != d)
-                        av_log(NULL, AV_LOG_ERROR, "%d/%d %d/%d, %d %f\n", a.num,
-                               a.den, b.num, b.den, c,d);
-                    r = av_sub_q(av_add_q(b,a), b);
-                    if(b.den && (r.num*a.den != a.num*r.den || !r.num != !a.num || !r.den != !a.den))
-                        av_log(NULL, AV_LOG_ERROR, "%d/%d ", r.num, r.den);
-                }
-            }
-        }
+uint32_t av_q2intfloat(AVRational q) {
+    int64_t n;
+    int shift;
+    int sign = 0;
+
+    if (q.den < 0) {
+        q.den *= -1;
+        q.num *= -1;
     }
-    return 0;
+    if (q.num < 0) {
+        q.num *= -1;
+        sign = 1;
+    }
+
+    if (!q.num && !q.den) return 0xFFC00000;
+    if (!q.num) return 0;
+    if (!q.den) return 0x7F800000 | (q.num & 0x80000000);
+
+    shift = 23 + av_log2(q.den) - av_log2(q.num);
+    if (shift >= 0) n = av_rescale(q.num, 1LL<<shift, q.den);
+    else            n = av_rescale(q.num, 1, ((int64_t)q.den) << -shift);
+
+    shift -= n >= (1<<24);
+    shift += n <  (1<<23);
+
+    if (shift >= 0) n = av_rescale(q.num, 1LL<<shift, q.den);
+    else            n = av_rescale(q.num, 1, ((int64_t)q.den) << -shift);
+
+    av_assert1(n <  (1<<24));
+    av_assert1(n >= (1<<23));
+
+    return sign<<31 | (150-shift)<<23 | (n - (1<<23));
 }
-#endif

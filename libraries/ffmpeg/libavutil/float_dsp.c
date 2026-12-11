@@ -20,8 +20,9 @@
  */
 
 #include "config.h"
-
+#include "attributes.h"
 #include "float_dsp.h"
+#include "mem.h"
 
 static void vector_fmul_c(float *dst, const float *src0, const float *src1,
                           int len)
@@ -32,6 +33,14 @@ static void vector_fmul_c(float *dst, const float *src0, const float *src1,
 }
 
 static void vector_fmac_scalar_c(float *dst, const float *src, float mul,
+                                 int len)
+{
+    int i;
+    for (i = 0; i < len; i++)
+        dst[i] += src[i] * mul;
+}
+
+static void vector_dmac_scalar_c(double *dst, const double *src, double mul,
                                  int len)
 {
     int i;
@@ -115,11 +124,16 @@ float avpriv_scalarproduct_float_c(const float *v1, const float *v2, int len)
     return p;
 }
 
-void avpriv_float_dsp_init(AVFloatDSPContext *fdsp, int bit_exact)
+av_cold AVFloatDSPContext *avpriv_float_dsp_alloc(int bit_exact)
 {
+    AVFloatDSPContext *fdsp = av_mallocz(sizeof(AVFloatDSPContext));
+    if (!fdsp)
+        return NULL;
+
     fdsp->vector_fmul = vector_fmul_c;
     fdsp->vector_fmac_scalar = vector_fmac_scalar_c;
     fdsp->vector_fmul_scalar = vector_fmul_scalar_c;
+    fdsp->vector_dmac_scalar = vector_dmac_scalar_c;
     fdsp->vector_dmul_scalar = vector_dmul_scalar_c;
     fdsp->vector_fmul_window = vector_fmul_window_c;
     fdsp->vector_fmul_add = vector_fmul_add_c;
@@ -127,23 +141,21 @@ void avpriv_float_dsp_init(AVFloatDSPContext *fdsp, int bit_exact)
     fdsp->butterflies_float = butterflies_float_c;
     fdsp->scalarproduct_float = avpriv_scalarproduct_float_c;
 
+    if (ARCH_AARCH64)
+        ff_float_dsp_init_aarch64(fdsp);
+    if (ARCH_ARM)
+        ff_float_dsp_init_arm(fdsp);
+    if (ARCH_PPC)
+        ff_float_dsp_init_ppc(fdsp, bit_exact);
+    if (ARCH_X86)
+        ff_float_dsp_init_x86(fdsp);
+    if (ARCH_MIPS)
+        ff_float_dsp_init_mips(fdsp);
 #ifdef _XBOX
-    /* Xbox 360: use VMX (fused multiply-add) optimized versions.
-     * These reduce floating-point rounding error vs the C fallbacks,
-     * which is critical on the Xbox 360's non-IEEE PPC FPU where
-     * double-rounding in multiply+add can push values into
-     * denormal/NaN territory during IMDCT and SBR QMF synthesis. */
-    {
-        extern void ff_float_dsp_init_xbox360(AVFloatDSPContext *fdsp);
-        ff_float_dsp_init_xbox360(fdsp);
-    }
-#elif ARCH_ARM
-    ff_float_dsp_init_arm(fdsp);
-#elif ARCH_PPC
-    ff_float_dsp_init_ppc(fdsp, bit_exact);
-#elif ARCH_X86
-    ff_float_dsp_init_x86(fdsp);
-#elif ARCH_MIPS
-    ff_float_dsp_init_mips(fdsp);
+    /* Xbox 360: VMX versions with fused multiply-add (one rounding), which
+     * keep AAC's IMDCT and SBR QMF from drifting into denormals and NaNs on
+     * the Xenon's FPU */
+    ff_float_dsp_init_xbox360(fdsp);
 #endif
+    return fdsp;
 }

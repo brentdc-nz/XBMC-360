@@ -81,10 +81,8 @@ static int ws_snd_decode_frame(AVCodecContext *avctx, void *data,
 
     /* get output buffer */
     frame->nb_samples = out_size;
-    if ((ret = ff_get_buffer(avctx, frame)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    }
     samples     = frame->data[0];
     samples_end = samples + out_size;
 
@@ -173,27 +171,12 @@ static int ws_snd_decode_frame(AVCodecContext *avctx, void *data,
 }
 
 AVCodec ff_ws_snd1_decoder = {
-        "ws_snd1", /* name */
-        NULL_IF_CONFIG_SMALL("Westwood Audio (SND1)"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_WESTWOOD_SND1, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        0, /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        ws_snd_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        ws_snd_decode_frame, /* decode */
-    };
+    "ws_snd1",
+    NULL_IF_CONFIG_SMALL("Westwood Audio (SND1)"),
+    AVMEDIA_TYPE_AUDIO,
+    AV_CODEC_ID_WESTWOOD_SND1,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ws_snd_decode_init,
+    0, 0, ws_snd_decode_frame,
+
+};

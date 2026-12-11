@@ -32,31 +32,27 @@ static int g722_read_header(AVFormatContext *s)
     if (!st)
         return AVERROR(ENOMEM);
 
-    st->codec->codec_type  = AVMEDIA_TYPE_AUDIO;
-    st->codec->codec_id    = AV_CODEC_ID_ADPCM_G722;
-    st->codec->sample_rate = 16000;
-    st->codec->channels    = 1;
+    st->codecpar->codec_type  = AVMEDIA_TYPE_AUDIO;
+    st->codecpar->codec_id    = AV_CODEC_ID_ADPCM_G722;
+    st->codecpar->sample_rate = 16000;
+    st->codecpar->channels    = 1;
 
-    st->codec->bits_per_coded_sample =
-        av_get_bits_per_sample(st->codec->codec_id);
+    st->codecpar->bits_per_coded_sample =
+        av_get_bits_per_sample(st->codecpar->codec_id);
 
-    av_assert0(st->codec->bits_per_coded_sample > 0);
+    av_assert0(st->codecpar->bits_per_coded_sample > 0);
 
-    avpriv_set_pts_info(st, 64, 1, st->codec->sample_rate);
+    avpriv_set_pts_info(st, 64, 1, st->codecpar->sample_rate);
     return 0;
 }
 
 AVInputFormat ff_g722_demuxer = {
-    "g722", /* name */
-    NULL_IF_CONFIG_SMALL("raw G.722"), /* long_name */
-    AVFMT_GENERIC_INDEX, /* flags */
-    "g722,722", /* extensions */
-    0, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    AV_CODEC_ID_ADPCM_G722, /* raw_codec_id */
-    0, /* priv_data_size */
-    0, /* read_probe */
-    g722_read_header, /* read_header */
-    ff_raw_read_partial_packet, /* read_packet */
+    "g722",
+    NULL_IF_CONFIG_SMALL("raw G.722"),
+    AVFMT_GENERIC_INDEX,
+    "g722,722",
+    0, 0, 0, 0, AV_CODEC_ID_ADPCM_G722,
+    0, 0, g722_read_header,
+    ff_raw_read_partial_packet,
+
 };

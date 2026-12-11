@@ -2,20 +2,20 @@
  * RV30/40 parser
  * Copyright (c) 2011 Konstantin Shishkov
  *
- * This file is part of Libav.
+ * This file is part of FFmpeg.
  *
- * Libav is free software; you can redistribute it and/or
+ * FFmpeg is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
  * License as published by the Free Software Foundation; either
  * version 2.1 of the License, or (at your option) any later version.
  *
- * Libav is distributed in the hope that it will be useful,
+ * FFmpeg is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
  * Lesser General Public License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public
- * License along with Libav; if not, write to the Free Software
+ * License along with FFmpeg; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
@@ -27,7 +27,7 @@
 #include "parser.h"
 #include "libavutil/intreadwrite.h"
 
-typedef struct {
+typedef struct RV34ParseContext {
     ParseContext pc;
     int64_t key_dts;
     int key_pts;
@@ -78,18 +78,18 @@ static int rv34_parse(AVCodecParserContext *s,
 
 #if CONFIG_RV30_PARSER
 AVCodecParser ff_rv30_parser = {
-        { AV_CODEC_ID_RV30 }, /* codec_ids */
-        sizeof(RV34ParseContext), /* priv_data_size */
-        0, /* parser_init */
-        rv34_parse, /* parser_parse */
-    };
+    { AV_CODEC_ID_RV30 },
+    sizeof(RV34ParseContext),
+    0, rv34_parse,
+
+};
 #endif
 
 #if CONFIG_RV40_PARSER
 AVCodecParser ff_rv40_parser = {
-        { AV_CODEC_ID_RV40 }, /* codec_ids */
-        sizeof(RV34ParseContext), /* priv_data_size */
-        0, /* parser_init */
-        rv34_parse, /* parser_parse */
-    };
+    { AV_CODEC_ID_RV40 },
+    sizeof(RV34ParseContext),
+    0, rv34_parse,
+
+};
 #endif

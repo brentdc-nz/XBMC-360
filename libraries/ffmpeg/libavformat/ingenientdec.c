@@ -21,8 +21,18 @@
 
 #include "avformat.h"
 #include "rawdec.h"
+#include "libavutil/intreadwrite.h"
 
-// http://www.artificis.hu/files/texts/ingenient.txt
+// http://multimedia.cx/ingenient.txt
+static int ingenient_probe(AVProbeData *p)
+{
+    if (   AV_RN32(p->buf) != AV_RN32("MJPG")
+        || p->buf_size < 50
+        || AV_RB16(p->buf + 48) != 0xffd8)
+        return 0;
+    return AVPROBE_SCORE_MAX * 3 / 4;
+}
+
 static int ingenient_read_packet(AVFormatContext *s, AVPacket *pkt)
 {
     int ret, size, w, h, unk1, unk2;
@@ -54,16 +64,15 @@ static int ingenient_read_packet(AVFormatContext *s, AVPacket *pkt)
 FF_RAWVIDEO_DEMUXER_CLASS(ingenient)
 
 AVInputFormat ff_ingenient_demuxer = {
-    "ingenient", /* name */
-    NULL_IF_CONFIG_SMALL("raw Ingenient MJPEG"), /* long_name */
-    AVFMT_GENERIC_INDEX, /* flags */
-    "cgi", /* extensions */
-    0, /* codec_tag */
-    &ingenient_demuxer_class, /* priv_class */
-    0, /* next */
-    AV_CODEC_ID_MJPEG, /* raw_codec_id */
-    sizeof(FFRawVideoDemuxerContext), /* priv_data_size */
-    0, /* read_probe */
-    ff_raw_video_read_header, /* read_header */
-    ingenient_read_packet, /* read_packet */
+    "ingenient",
+    NULL_IF_CONFIG_SMALL("raw Ingenient MJPEG"),
+    AVFMT_GENERIC_INDEX,
+    "cgi",
+    0, &ingenient_demuxer_class,
+    0, 0, AV_CODEC_ID_MJPEG,
+    sizeof(FFRawVideoDemuxerContext),
+    ingenient_probe, // FIXME
+    ff_raw_video_read_header,
+    ingenient_read_packet,
+
 };

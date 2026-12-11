@@ -70,6 +70,15 @@
 #define AVERROR_BUG2               FFERRTAG( 'B','U','G',' ')
 #define AVERROR_UNKNOWN            FFERRTAG( 'U','N','K','N') ///< Unknown error, typically from an external library
 #define AVERROR_EXPERIMENTAL       (-0x2bb2afa8) ///< Requested feature is flagged experimental. Set strict_std_compliance if you really want to use it.
+#define AVERROR_INPUT_CHANGED      (-0x636e6701) ///< Input changed between calls. Reconfiguration is required. (can be OR-ed with AVERROR_OUTPUT_CHANGED)
+#define AVERROR_OUTPUT_CHANGED     (-0x636e6702) ///< Output changed between calls. Reconfiguration is required. (can be OR-ed with AVERROR_INPUT_CHANGED)
+/* HTTP & RTSP errors */
+#define AVERROR_HTTP_BAD_REQUEST   FFERRTAG(0xF8,'4','0','0')
+#define AVERROR_HTTP_UNAUTHORIZED  FFERRTAG(0xF8,'4','0','1')
+#define AVERROR_HTTP_FORBIDDEN     FFERRTAG(0xF8,'4','0','3')
+#define AVERROR_HTTP_NOT_FOUND     FFERRTAG(0xF8,'4','0','4')
+#define AVERROR_HTTP_OTHER_4XX     FFERRTAG(0xF8,'4','X','X')
+#define AVERROR_HTTP_SERVER_ERROR  FFERRTAG(0xF8,'5','X','X')
 
 #define AV_ERROR_MAX_STRING_SIZE 64
 
@@ -107,13 +116,15 @@ static inline char *av_make_error_string(char *errbuf, size_t errbuf_size, int e
  * Convenience macro, the return value should be used only directly in
  * function arguments but never stand-alone.
  */
-/* C89: compound literals not available, use a static buffer instead */
-static __inline char *av_err2str_buf(int errnum) {
-    static char _av_err2str_buf[AV_ERROR_MAX_STRING_SIZE];
-    memset(_av_err2str_buf, 0, sizeof(_av_err2str_buf));
-    return av_make_error_string(_av_err2str_buf, AV_ERROR_MAX_STRING_SIZE, errnum);
-}
-#define av_err2str(errnum) av_err2str_buf(errnum)
+#ifdef _XBOX
+/* Xbox 360: C89 has no compound literals */
+#include "xbox360/compat.h"
+#define av_err2str(errnum) \
+    av_make_error_string(avpriv_xbox360_strbuf(), AV_ERROR_MAX_STRING_SIZE, errnum)
+#else
+#define av_err2str(errnum) \
+    av_make_error_string((char[AV_ERROR_MAX_STRING_SIZE]){0}, AV_ERROR_MAX_STRING_SIZE, errnum)
+#endif
 
 /**
  * @}

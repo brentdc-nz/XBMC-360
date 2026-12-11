@@ -3,7 +3,7 @@
  *
  * Adapted from the working FFmpeg 0.6 Xbox 360 port's
  * libavcodec/xbox360/float_altivec.c (by Luca Barbato / lu_zero@gentoo.org)
- * to the FFmpeg 1.2 AVFloatDSPContext API.
+ * to the FFmpeg 1.2 AVFloatDSPContext API, and kept for 4.0 (the same functions).
  *
  * Key advantage over C fallbacks: __vmaddfp (fused multiply-add) performs
  * one rounding operation instead of two separate roundings for multiply
@@ -138,7 +138,7 @@ static void vector_fmul_add_vmx(float *dst, const float *src0,
  *   (where j = len-1-i)
  *
  * Used by MDCT-based codecs for overlap-add (imdct_and_windowing).
- * FFmpeg 1.2 API does NOT have the add_bias parameter that 0.6 had.
+ * The FFmpeg 1.2 and 4.0 API has no add_bias parameter, as 0.6 had.
  *
  * Note: The 0.6 port's float_init_vmx() commented this out
  * (only enabled for non-bit-exact mode).  We enable it here since
@@ -195,7 +195,7 @@ static void vector_fmul_window_vmx(float *dst, const float *src0,
 /**
  * Initialize AVFloatDSPContext with Xbox 360 VMX-optimized functions.
  *
- * Called from avpriv_float_dsp_init() when _XBOX is defined.
+ * Called from avpriv_float_dsp_alloc() when _XBOX is defined.
  * Replaces the C fallback function pointers with VMX versions that use
  * fused multiply-add instructions for better precision on PPC.
  */

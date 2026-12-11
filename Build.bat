@@ -68,7 +68,7 @@ set FAILED=0
 :: --- Libraries ---
 
 echo [1/13] Building ffmpeg...
-"%MSBUILD%" "libraries\ffmpeg\vcproj\ffmpeg_12_msvc.sln" /p:Configuration=%CONFIG% /p:Platform="%PLATFORM%" /m /nologo /v:minimal
+"%MSBUILD%" "libraries\ffmpeg\vcproj\ffmpeg_msvc.sln" /p:Configuration=%CONFIG% /p:Platform="%PLATFORM%" /m /nologo /v:minimal
 if errorlevel 1 (
     echo FAILED: ffmpeg
     set FAILED=1

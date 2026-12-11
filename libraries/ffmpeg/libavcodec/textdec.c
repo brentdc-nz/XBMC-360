@@ -32,93 +32,50 @@ typedef struct {
     AVClass *class;
     const char *linebreaks;
     int keep_ass_markup;
+    int readorder;
 } TextContext;
 
 #define OFFSET(x) offsetof(TextContext, x)
 #define SD AV_OPT_FLAG_SUBTITLE_PARAM | AV_OPT_FLAG_DECODING_PARAM
 static const AVOption options[] = {
-    {
-        0, /* name */
-        0, /* help */
-        0, /* offset */
-        0, /* type */
-        0, /* default_val */
-        0, /* min */
-        0, /* max */
-        SD, /* flags */
-    },
+    { "keep_ass_markup", "Set if ASS tags must be escaped", OFFSET(keep_ass_markup), AV_OPT_TYPE_BOOL, {0}, 0, 1, SD },
     { NULL }
 };
-
-static int text_event_to_ass(const AVCodecContext *avctx, AVBPrint *buf,
-                             const char *p, const char *p_end)
-{
-    const TextContext *text = avctx->priv_data;
-
-    for (; p < p_end && *p; p++) {
-
-        /* forced custom line breaks, not accounted as "normal" EOL */
-        if (text->linebreaks && strchr(text->linebreaks, *p)) {
-            av_bprintf(buf, "\\N");
-
-        /* standard ASS escaping so random characters don't get mis-interpreted
-         * as ASS */
-        } else if (!text->keep_ass_markup && strchr("{}\\", *p)) {
-            av_bprintf(buf, "\\%c", *p);
-
-        /* some packets might end abruptly (no \0 at the end, like for example
-         * in some cases of demuxing from a classic video container), some
-         * might be terminated with \n or \r\n which we have to remove (for
-         * consistency with those who haven't), and we also have to deal with
-         * evil cases such as \r at the end of the buffer (and no \0 terminated
-         * character) */
-        } else if (p[0] == '\n') {
-            /* some stuff left so we can insert a line break */
-            if (p < p_end - 1)
-                av_bprintf(buf, "\\N");
-        } else if (p[0] == '\r' && p < p_end - 1 && p[1] == '\n') {
-            /* \r followed by a \n, we can skip it. We don't insert the \N yet
-             * because we don't know if it is followed by more text */
-            continue;
-
-        /* finally, a sane character */
-        } else {
-            av_bprint_chars(buf, *p, 1);
-        }
-    }
-    av_bprintf(buf, "\r\n");
-    return 0;
-}
 
 static int text_decode_frame(AVCodecContext *avctx, void *data,
                              int *got_sub_ptr, AVPacket *avpkt)
 {
+    int ret = 0;
     AVBPrint buf;
     AVSubtitle *sub = data;
     const char *ptr = avpkt->data;
-    const int ts_start     = av_rescale_q(avpkt->pts,      avctx->time_base, av_make_q(1, 100));
-    const int ts_duration  = avpkt->duration != -1 ?
-                             av_rescale_q(avpkt->duration, avctx->time_base, av_make_q(1, 100)) : -1;
+    TextContext *text = avctx->priv_data;
 
     av_bprint_init(&buf, 0, AV_BPRINT_SIZE_UNLIMITED);
-    if (ptr && avpkt->size > 0 && *ptr &&
-        !text_event_to_ass(avctx, &buf, ptr, ptr + avpkt->size)) {
-        if (!av_bprint_is_complete(&buf)) {
-            av_bprint_finalize(&buf, NULL);
-            return AVERROR(ENOMEM);
-        }
-        ff_ass_add_rect(sub, buf.str, ts_start, ts_duration, 0);
+    if (ptr && avpkt->size > 0 && *ptr) {
+        ff_ass_bprint_text_event(&buf, ptr, avpkt->size, text->linebreaks, text->keep_ass_markup);
+        ret = ff_ass_add_rect(sub, buf.str, text->readorder++, 0, NULL, NULL);
     }
-    *got_sub_ptr = sub->num_rects > 0;
     av_bprint_finalize(&buf, NULL);
+    if (ret < 0)
+        return ret;
+    *got_sub_ptr = sub->num_rects > 0;
     return avpkt->size;
 }
 
+static void text_flush(AVCodecContext *avctx)
+{
+    TextContext *text = avctx->priv_data;
+    if (!(avctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP))
+        text->readorder = 0;
+}
+
 #define DECLARE_CLASS(decname) static const AVClass decname ## _decoder_class = {   \
-    /* class_name */ #decname " decoder",      \
-    /* item_name */ av_default_item_name,     \
-    /* option */ decname ## _options,      \
-    /* version */ LIBAVUTIL_VERSION_INT,    \
+    #decname " decoder",      \
+    av_default_item_name,     \
+    decname ## _options,      \
+    LIBAVUTIL_VERSION_INT,    \
+    \
 }
 
 #if CONFIG_TEXT_DECODER
@@ -126,33 +83,20 @@ static int text_decode_frame(AVCodecContext *avctx, void *data,
 DECLARE_CLASS(text);
 
 AVCodec ff_text_decoder = {
-        "text", /* name */
-        NULL_IF_CONFIG_SMALL("Raw text subtitle"), /* long_name */
-        AVMEDIA_TYPE_SUBTITLE, /* type */
-        AV_CODEC_ID_TEXT, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        &text_decoder_class, /* priv_class */
-        0, /* profiles */
-        sizeof(TextContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        ff_ass_subtitle_header_default, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        text_decode_frame, /* decode */
-    };
+    "text",
+    NULL_IF_CONFIG_SMALL("Raw text subtitle"),
+    AVMEDIA_TYPE_SUBTITLE,
+    AV_CODEC_ID_TEXT,
+    0, 0, 0, 0, 0, 0, 0, &text_decoder_class,
+    0, 0, sizeof(TextContext),
+    0, 0, 0, 0, 0, ff_ass_subtitle_header_default,
+    0, 0, text_decode_frame,
+    0, 0, 0, 0, text_flush,
+
+};
 #endif
 
-#if CONFIG_VPLAYER_DECODER || CONFIG_PJS_DECODER || CONFIG_SUBVIEWER1_DECODER
+#if CONFIG_VPLAYER_DECODER || CONFIG_PJS_DECODER || CONFIG_SUBVIEWER1_DECODER || CONFIG_STL_DECODER
 
 static int linebreak_init(AVCodecContext *avctx)
 {
@@ -166,30 +110,35 @@ static int linebreak_init(AVCodecContext *avctx)
 DECLARE_CLASS(vplayer);
 
 AVCodec ff_vplayer_decoder = {
-        "vplayer", /* name */
-        NULL_IF_CONFIG_SMALL("VPlayer subtitle"), /* long_name */
-        AVMEDIA_TYPE_SUBTITLE, /* type */
-        AV_CODEC_ID_VPLAYER, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        &vplayer_decoder_class, /* priv_class */
-        0, /* profiles */
-        sizeof(TextContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        linebreak_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        text_decode_frame, /* decode */
-    };
+    "vplayer",
+    NULL_IF_CONFIG_SMALL("VPlayer subtitle"),
+    AVMEDIA_TYPE_SUBTITLE,
+    AV_CODEC_ID_VPLAYER,
+    0, 0, 0, 0, 0, 0, 0, &vplayer_decoder_class,
+    0, 0, sizeof(TextContext),
+    0, 0, 0, 0, 0, linebreak_init,
+    0, 0, text_decode_frame,
+    0, 0, 0, 0, text_flush,
+
+};
+#endif
+
+#if CONFIG_STL_DECODER
+#define stl_options options
+DECLARE_CLASS(stl);
+
+AVCodec ff_stl_decoder = {
+    "stl",
+    NULL_IF_CONFIG_SMALL("Spruce subtitle format"),
+    AVMEDIA_TYPE_SUBTITLE,
+    AV_CODEC_ID_STL,
+    0, 0, 0, 0, 0, 0, 0, &stl_decoder_class,
+    0, 0, sizeof(TextContext),
+    0, 0, 0, 0, 0, linebreak_init,
+    0, 0, text_decode_frame,
+    0, 0, 0, 0, text_flush,
+
+};
 #endif
 
 #if CONFIG_PJS_DECODER
@@ -197,30 +146,17 @@ AVCodec ff_vplayer_decoder = {
 DECLARE_CLASS(pjs);
 
 AVCodec ff_pjs_decoder = {
-        "pjs", /* name */
-        NULL_IF_CONFIG_SMALL("PJS subtitle"), /* long_name */
-        AVMEDIA_TYPE_SUBTITLE, /* type */
-        AV_CODEC_ID_PJS, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        &pjs_decoder_class, /* priv_class */
-        0, /* profiles */
-        sizeof(TextContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        linebreak_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        text_decode_frame, /* decode */
-    };
+    "pjs",
+    NULL_IF_CONFIG_SMALL("PJS subtitle"),
+    AVMEDIA_TYPE_SUBTITLE,
+    AV_CODEC_ID_PJS,
+    0, 0, 0, 0, 0, 0, 0, &pjs_decoder_class,
+    0, 0, sizeof(TextContext),
+    0, 0, 0, 0, 0, linebreak_init,
+    0, 0, text_decode_frame,
+    0, 0, 0, 0, text_flush,
+
+};
 #endif
 
 #if CONFIG_SUBVIEWER1_DECODER
@@ -228,30 +164,17 @@ AVCodec ff_pjs_decoder = {
 DECLARE_CLASS(subviewer1);
 
 AVCodec ff_subviewer1_decoder = {
-        "subviewer1", /* name */
-        NULL_IF_CONFIG_SMALL("SubViewer1 subtitle"), /* long_name */
-        AVMEDIA_TYPE_SUBTITLE, /* type */
-        AV_CODEC_ID_SUBVIEWER1, /* id */
-        0, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        &subviewer1_decoder_class, /* priv_class */
-        0, /* profiles */
-        sizeof(TextContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        linebreak_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        text_decode_frame, /* decode */
-    };
+    "subviewer1",
+    NULL_IF_CONFIG_SMALL("SubViewer1 subtitle"),
+    AVMEDIA_TYPE_SUBTITLE,
+    AV_CODEC_ID_SUBVIEWER1,
+    0, 0, 0, 0, 0, 0, 0, &subviewer1_decoder_class,
+    0, 0, sizeof(TextContext),
+    0, 0, 0, 0, 0, linebreak_init,
+    0, 0, text_decode_frame,
+    0, 0, 0, 0, text_flush,
+
+};
 #endif
 
 #endif /* text subtitles with '|' line break */

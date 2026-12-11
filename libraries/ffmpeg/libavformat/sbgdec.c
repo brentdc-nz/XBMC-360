@@ -25,6 +25,7 @@
 #include "libavutil/intreadwrite.h"
 #include "libavutil/log.h"
 #include "libavutil/opt.h"
+#include "libavutil/time_internal.h"
 #include "avformat.h"
 #include "internal.h"
 
@@ -196,7 +197,7 @@ static int str_to_time(const char *str, int64_t *rtime)
         if (end > cur + 1)
             cur = end;
     }
-    *rtime = (hours * 3600 + minutes * 60 + seconds) * AV_TIME_BASE;
+    *rtime = (hours * 3600LL + minutes * 60LL + seconds) * AV_TIME_BASE;
     return cur - str;
 }
 
@@ -316,7 +317,7 @@ static int lex_time(struct sbg_parser *p, int64_t *rt)
         int errcode = c; \
         if (errcode <= 0) \
             return errcode ? errcode : AVERROR_INVALIDDATA; \
-    } while(0);
+    } while (0)
 
 static int parse_immediate(struct sbg_parser *p)
 {
@@ -792,18 +793,19 @@ static int parse_script(void *log, char *script, int script_len,
                             struct sbg_script *rscript)
 {
     struct sbg_parser sp = {
-        /* log */ log,
-        /* script */ script,
-        /* end */ script + script_len,
-        /* cursor */ script,
-        /* line_no */ 1,
-        /* err_msg */ "",
-        /* scs */ {
-            /* default values */
-            /* start_ts */ AV_NOPTS_VALUE,
-            /* sample_rate */ 44100,
-            /* opt_fade_time */ 60 * AV_TIME_BASE,
+        log,
+        script,
+        script + script_len,
+        script,
+        {
+            0, 0, 0, 0, 0, 0, 0, 0, 0, AV_NOPTS_VALUE,
+            0, 60 * AV_TIME_BASE,
+            0, 0, 44100,
+        
         },
+        { 0 }, 0, 0, 0, 0, 0, 1,
+        "",
+    
     };
     int r;
 
@@ -905,14 +907,14 @@ static void expand_timestamps(void *log, struct sbg_script *s)
     } else {
         /* Mixed relative/absolute ts: expand */
         time_t now0;
-        struct tm *tm;
+        struct tm *tm, tmpbuf;
 
         av_log(log, AV_LOG_WARNING,
                "Scripts with mixed absolute and relative timestamps can give "
                "unexpected results (pause, seeking, time zone change).\n");
 #undef time
         time(&now0);
-        tm = localtime(&now0);
+        tm = localtime_r(&now0, &tmpbuf);
         now = tm ? tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec :
                    now0 % DAY;
         av_log(log, AV_LOG_INFO, "Using %02d:%02d:%02d as NOW.\n",
@@ -926,7 +928,7 @@ static void expand_timestamps(void *log, struct sbg_script *s)
         }
     }
     if (s->start_ts == AV_NOPTS_VALUE)
-        s->start_ts = s->opt_start_at_first ? s->tseq[0].ts.t : now;
+        s->start_ts = (s->opt_start_at_first && s->tseq) ? s->tseq[0].ts.t : now;
     s->end_ts = s->opt_duration ? s->start_ts + s->opt_duration :
                 AV_NOPTS_VALUE; /* may be overridden later by -E option */
     cur_ts = now;
@@ -972,6 +974,8 @@ static int expand_tseq(void *log, struct sbg_script *s, int *nb_ev_max,
     } else {
         ev = alloc_array_elem((void **)&s->events, sizeof(*ev),
                               &s->nb_events, nb_ev_max);
+        if (!ev)
+            return AVERROR(ENOMEM);
         ev->ts          = tseq->ts.t;
         ev->elements    = def->elements;
         ev->nb_elements = def->nb_elements;
@@ -1194,8 +1198,8 @@ static int generate_transition(void *log, struct sbg_script *s,
         for (i = 0; i < nb_elements; i++) {
             s1 = i < ev1->nb_elements ? &s->synth[ev1->elements + i] : &s1mod;
             s2 = i < ev2->nb_elements ? &s->synth[ev2->elements + i] : &s2mod;
-            s1mod = s1 != &s1mod ? *s1 : (struct sbg_script_synth){ 0 };
-            s2mod = s2 != &s2mod ? *s2 : (struct sbg_script_synth){ 0 };
+            { struct sbg_script_synth tmp__0 = { 0 }; s1mod = s1 != &s1mod ? *s1 : tmp__0; }
+            { struct sbg_script_synth tmp__1 = { 0 }; s2mod = s2 != &s2mod ? *s2 : tmp__1; }
             if (ev1->fade.slide) {
                 /* for slides, and only for slides, silence ("-") is equivalent
                    to anything with volume 0 */
@@ -1321,7 +1325,7 @@ static int generate_intervals(void *log, struct sbg_script *s, int sample_rate,
     return 0;
 }
 
-static int encode_intervals(struct sbg_script *s, AVCodecContext *avc,
+static int encode_intervals(struct sbg_script *s, AVCodecParameters *par,
                             struct ws_intervals *inter)
 {
     int i, edata_size = 4;
@@ -1333,11 +1337,9 @@ static int encode_intervals(struct sbg_script *s, AVCodecContext *avc,
         if (edata_size < 0)
             return AVERROR(ENOMEM);
     }
-    edata = av_malloc(edata_size);
-    if (!edata)
+    if (ff_alloc_extradata(par, edata_size))
         return AVERROR(ENOMEM);
-    avc->extradata = edata;
-    avc->extradata_size = edata_size;
+    edata = par->extradata;
 
 #define ADD_EDATA32(v) do { AV_WL32(edata, (v)); edata += 4; } while(0)
 #define ADD_EDATA64(v) do { AV_WL64(edata, (v)); edata += 8; } while(0)
@@ -1361,7 +1363,7 @@ static int encode_intervals(struct sbg_script *s, AVCodecContext *avc,
                 break;
         }
     }
-    if (edata != avc->extradata + edata_size)
+    if (edata != par->extradata + edata_size)
         return AVERROR_BUG;
     return 0;
 }
@@ -1413,13 +1415,13 @@ static av_cold int sbg_read_header(AVFormatContext *avf)
     st = avformat_new_stream(avf, NULL);
     if (!st)
         return AVERROR(ENOMEM);
-    st->codec->codec_type     = AVMEDIA_TYPE_AUDIO;
-    st->codec->codec_id       = AV_CODEC_ID_FFWAVESYNTH;
-    st->codec->channels       = 2;
-    st->codec->channel_layout = AV_CH_LAYOUT_STEREO;
-    st->codec->sample_rate    = sbg->sample_rate;
-    st->codec->frame_size     = sbg->frame_size;
-    avpriv_set_pts_info(st, 64, 1, st->codec->sample_rate);
+    st->codecpar->codec_type     = AVMEDIA_TYPE_AUDIO;
+    st->codecpar->codec_id       = AV_CODEC_ID_FFWAVESYNTH;
+    st->codecpar->channels       = 2;
+    st->codecpar->channel_layout = AV_CH_LAYOUT_STEREO;
+    st->codecpar->sample_rate    = sbg->sample_rate;
+    st->codecpar->frame_size     = sbg->frame_size;
+    avpriv_set_pts_info(st, 64, 1, st->codecpar->sample_rate);
     st->probe_packets = 0;
     st->start_time    = av_rescale(script.start_ts,
                                    sbg->sample_rate, AV_TIME_BASE);
@@ -1427,7 +1429,7 @@ static av_cold int sbg_read_header(AVFormatContext *avf)
                         av_rescale(script.end_ts - script.start_ts,
                                    sbg->sample_rate, AV_TIME_BASE);
     st->cur_dts       = st->start_time;
-    r = encode_intervals(&script, st->codec, &inter);
+    r = encode_intervals(&script, st->codecpar, &inter);
     if (r < 0)
         goto fail;
 
@@ -1447,7 +1449,7 @@ static int sbg_read_packet(AVFormatContext *avf, AVPacket *packet)
     int64_t ts, end_ts;
 
     ts = avf->streams[0]->cur_dts;
-    end_ts = ts + avf->streams[0]->codec->frame_size;
+    end_ts = ts + avf->streams[0]->codecpar->frame_size;
     if (avf->streams[0]->duration != AV_NOPTS_VALUE)
         end_ts = FFMIN(avf->streams[0]->start_time + avf->streams[0]->duration,
                        end_ts);
@@ -1493,29 +1495,23 @@ static const AVOption sbg_options[] = {
 };
 
 static const AVClass sbg_demuxer_class = {
-    "sbg_demuxer", /* class_name */
-    av_default_item_name, /* item_name */
-    sbg_options, /* option */
-    LIBAVUTIL_VERSION_INT, /* version */
+    "sbg_demuxer",
+    av_default_item_name,
+    sbg_options,
+    LIBAVUTIL_VERSION_INT,
+
 };
 
 AVInputFormat ff_sbg_demuxer = {
-    "sbg", /* name */
-    NULL_IF_CONFIG_SMALL("SBaGen binaural beats script"), /* long_name */
-    0, /* flags */
-    "sbg", /* extensions */
-    0, /* codec_tag */
-    &sbg_demuxer_class, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(struct sbg_demuxer), /* priv_data_size */
-    sbg_read_probe, /* read_probe */
-    sbg_read_header, /* read_header */
-    sbg_read_packet, /* read_packet */
-    0, /* read_close */
-    sbg_read_seek, /* read_seek */
-    0, /* read_timestamp */
-    0, /* read_play */
-    0, /* read_pause */
-    sbg_read_seek2, /* read_seek2 */
+    "sbg",
+    NULL_IF_CONFIG_SMALL("SBaGen binaural beats script"),
+    0, "sbg",
+    0, &sbg_demuxer_class,
+    0, 0, 0, sizeof(struct sbg_demuxer),
+    sbg_read_probe,
+    sbg_read_header,
+    sbg_read_packet,
+    0, sbg_read_seek,
+    0, 0, 0, sbg_read_seek2,
+
 };

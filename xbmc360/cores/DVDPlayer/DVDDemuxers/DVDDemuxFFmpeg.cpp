@@ -9,6 +9,7 @@
 #include "..\DVDClock.h" // For DVD_TIME_BASE
 #include "DVDDemuxUtils.h"
 #include "utils\Win32Exception.h"
+#include "cores\FFmpegThreading.h"
 
 extern "C" 
 {
@@ -16,8 +17,6 @@ extern "C"
 #include "libavutil\avutil.h"
 #include "libavcodec\avcodec.h"
 }
-
-extern "C" void ff_read_frame_flush(AVFormatContext *s);
 
 #ifdef _MSC_VER
 static __declspec(thread) CDVDDemuxFFmpeg* g_demuxer = 0;
@@ -28,11 +27,27 @@ static TLS g_tls;
 
 typedef int64_t offset_t;
 
+// avcodec_string() describes an AVCodecContext, and FFmpeg 4 keeps a stream's parameters in
+// its AVCodecParameters: as libavformat's av_dump_format() does, a context is made for them
+static void StreamInfoString(AVStream* stream, char* buf, int size)
+{
+	if (size > 0)
+		buf[0] = 0;
+
+	AVCodecContext* ctx = avcodec_alloc_context3(NULL);
+	if (!ctx)
+		return;
+
+	if (avcodec_parameters_to_context(ctx, stream->codecpar) >= 0)
+		avcodec_string(buf, size, ctx, 0);
+	avcodec_free_context(&ctx);
+}
+
 void CDemuxStreamAudioFFmpeg::GetStreamInfo(std::string& strInfo)
 {
 	if(!m_stream) return;
 	char temp[128];
-	avcodec_string(temp, 128, m_stream->codec, 0);
+	StreamInfoString(m_stream, temp, 128);
 	strInfo = temp;
 }
 
@@ -60,7 +75,7 @@ void CDemuxStreamVideoFFmpeg::GetStreamInfo(std::string& strInfo)
 {
 	if(!m_stream) return;
 	char temp[128];
-	/*m_parent->m_dllAvCodec.*/avcodec_string(temp, 128, m_stream->codec, 0);
+	StreamInfoString(m_stream, temp, 128);
 	strInfo = temp;
 }
 
@@ -68,7 +83,7 @@ void CDemuxStreamSubtitleFFmpeg::GetStreamInfo(std::string& strInfo)
 {
 	if(!m_stream) return;
 	char temp[128];
-	/*m_parent->m_dllAvCodec.*/avcodec_string(temp, 128, m_stream->codec, 0);
+	StreamInfoString(m_stream, temp, 128);
 	strInfo = temp;
 }
 
@@ -150,8 +165,8 @@ bool CDVDDemuxFFmpeg::Open(CDVDInputStream* pInput)
 
 	if(!pInput) return false;
 
-	// Register codecs
-	av_register_all();
+	// FFmpeg's own account of opening it, in the log: its next 200 verbose and debug messages
+	ffmpeg_log_burst(200);
 
 	m_pInput = pInput;
 	strFile = m_pInput->GetFileName();
@@ -354,7 +369,7 @@ bool CDVDDemuxFFmpeg::Open(CDVDInputStream* pInput)
 		if (iErr < 0)
 		{
 			CLog::Log(LOGWARNING,"could not find codec parameters for %s", strFile.c_str());
-			if (m_pInput->IsStreamType(DVDSTREAM_TYPE_DVD) || (m_pFormatContext->nb_streams == 1 && m_pFormatContext->streams[0]->codec->codec_id == AV_CODEC_ID_AC3))
+			if (m_pInput->IsStreamType(DVDSTREAM_TYPE_DVD) || (m_pFormatContext->nb_streams == 1 && m_pFormatContext->streams[0]->codecpar->codec_id == AV_CODEC_ID_AC3))
 			{
 				// Special case, our codecs can still handle it.
 			}
@@ -458,9 +473,9 @@ void CDVDDemuxFFmpeg::Flush()
 {
 	g_demuxer = this;
 
-	// Naughty usage of an internal ffmpeg function
+	// avformat_flush: what 1.2 needed ff_read_frame_flush (an internal) for
 	if (m_pFormatContext)
-		ff_read_frame_flush(m_pFormatContext);
+		avformat_flush(m_pFormatContext);
 
 	m_iCurrentPts = DVD_NOPTS_VALUE;
 }
@@ -592,7 +607,7 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 			else
 				CLog::Log(LOGERROR, "CDVDDemuxFFmpeg::Read() returned invalid packet and eof reached");
 
-			av_free_packet(&pkt);
+			av_packet_unref(&pkt);
 		}
 		else
 		{
@@ -626,7 +641,7 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 				if(pkt.pts == 0)
 					pkt.pts = AV_NOPTS_VALUE;
 
-				if(m_bMatroska && stream->codec && stream->codec->codec_type == AVMEDIA_TYPE_VIDEO)
+				if(m_bMatroska && stream->codecpar && stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
 				{
 					// matroska can store different timestamps
 					// for different formats, for native stored
@@ -634,17 +649,13 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 					// tracks, it is really dts. sadly ffmpeg
 					// sets these two timestamps equal all the
 					// time, so we select it here instead
-					if(stream->codec->codec_tag == 0)
+					if(stream->codecpar->codec_tag == 0)
 						pkt.dts = AV_NOPTS_VALUE;
 					else
 						pkt.pts = AV_NOPTS_VALUE;
 				}
 
-				// We need to get duration slightly different for matroska embedded text subtitels
-				if(m_bMatroska && stream->codec->codec_id == AV_CODEC_ID_TEXT && pkt.convergence_duration != 0)
-					pkt.duration = (int)pkt.convergence_duration;
-
-				if(m_bAVI && stream->codec && stream->codec->codec_type == AVMEDIA_TYPE_VIDEO)
+				if(m_bAVI && stream->codecpar && stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
 				{
 					// AVI's always have borked pts, specially if m_pFormatContext->flags includes
 					// AVFMT_FLAG_GENPTS so always use dts
@@ -688,7 +699,7 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 
 				pPacket->iStreamId = pkt.stream_index; // XXX just for now
 			}
-			av_free_packet(&pkt);
+			av_packet_unref(&pkt);
 		}
 	}
 	Unlock();
@@ -703,7 +714,7 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 	{
 		if (!m_streams[pPacket->iStreamId] ||
 			m_streams[pPacket->iStreamId]->pPrivate != m_pFormatContext->streams[pPacket->iStreamId] ||
-			m_streams[pPacket->iStreamId]->codec != m_pFormatContext->streams[pPacket->iStreamId]->codec->codec_id)
+			m_streams[pPacket->iStreamId]->codec != m_pFormatContext->streams[pPacket->iStreamId]->codecpar->codec_id)
 		{
 			// Content has changed, or stream did not yet exist
 			AddStream(pPacket->iStreamId);
@@ -711,8 +722,8 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 		// We already check for a valid m_streams[pPacket->iStreamId] above
 		else if (m_streams[pPacket->iStreamId]->type == STREAM_AUDIO)
 		{
-			if (((CDemuxStreamAudio*)m_streams[pPacket->iStreamId])->iChannels != m_pFormatContext->streams[pPacket->iStreamId]->codec->channels ||
-				((CDemuxStreamAudio*)m_streams[pPacket->iStreamId])->iSampleRate != m_pFormatContext->streams[pPacket->iStreamId]->codec->sample_rate)
+			if (((CDemuxStreamAudio*)m_streams[pPacket->iStreamId])->iChannels != m_pFormatContext->streams[pPacket->iStreamId]->codecpar->channels ||
+				((CDemuxStreamAudio*)m_streams[pPacket->iStreamId])->iSampleRate != m_pFormatContext->streams[pPacket->iStreamId]->codecpar->sample_rate)
 			{
 				// Content has changed
 				AddStream(pPacket->iStreamId);
@@ -720,8 +731,8 @@ DemuxPacket* CDVDDemuxFFmpeg::Read()
 		}
 		else if (m_streams[pPacket->iStreamId]->type == STREAM_VIDEO)
 		{
-			if (((CDemuxStreamVideo*)m_streams[pPacket->iStreamId])->iWidth != m_pFormatContext->streams[pPacket->iStreamId]->codec->width ||
-				((CDemuxStreamVideo*)m_streams[pPacket->iStreamId])->iHeight != m_pFormatContext->streams[pPacket->iStreamId]->codec->height)
+			if (((CDemuxStreamVideo*)m_streams[pPacket->iStreamId])->iWidth != m_pFormatContext->streams[pPacket->iStreamId]->codecpar->width ||
+				((CDemuxStreamVideo*)m_streams[pPacket->iStreamId])->iHeight != m_pFormatContext->streams[pPacket->iStreamId]->codecpar->height)
 			{
 				// Content has changed
 				AddStream(pPacket->iStreamId);
@@ -852,18 +863,19 @@ void CDVDDemuxFFmpeg::AddStream(int iId)
 	if (pStream)
 	{
 		CDemuxStream* old = m_streams[iId];
+		AVCodecParameters* par = pStream->codecpar;
 
-		switch (pStream->codec->codec_type)
+		switch (par->codec_type)
 		{
 			case AVMEDIA_TYPE_AUDIO:
 			{
 				CDemuxStreamAudioFFmpeg* st = new CDemuxStreamAudioFFmpeg(this, pStream);
 				m_streams[iId] = st;
-				st->iChannels = pStream->codec->channels;
-				st->iSampleRate = pStream->codec->sample_rate;
-				st->iBlockAlign = pStream->codec->block_align;
-				st->iBitRate = pStream->codec->bit_rate;
-				st->iBitsPerSample = pStream->codec->bits_per_coded_sample;
+				st->iChannels = par->channels;
+				st->iSampleRate = par->sample_rate;
+				st->iBlockAlign = par->block_align;
+				st->iBitRate = (int)par->bit_rate;
+				st->iBitsPerSample = par->bits_per_coded_sample;
 	
 				if(av_dict_get(pStream->metadata, "title", NULL, 0))
 					st->m_description = av_dict_get(pStream->metadata, "title", NULL, 0)->value;
@@ -881,7 +893,7 @@ void CDVDDemuxFFmpeg::AddStream(int iId)
 					st->bVFR = false;
 
 				// Never trust pts in avi files with h264.
-				if (m_bAVI && pStream->codec->codec_id == AV_CODEC_ID_H264)
+				if (m_bAVI && par->codec_id == AV_CODEC_ID_H264)
 					st->bPTSInvalid = true;
 
 				// Average fps is more accurate for mkv files
@@ -910,26 +922,26 @@ void CDVDDemuxFFmpeg::AddStream(int iId)
 					st->iFpsScale = 0;
 				}
 
-				st->iWidth = pStream->codec->width;
-				st->iHeight = pStream->codec->height;
+				st->iWidth = par->width;
+				st->iHeight = par->height;
 				
 				if (pStream->sample_aspect_ratio.num == 0)
 					st->fAspect = 0.0;
 				else
-					st->fAspect = (float)(av_q2d(pStream->sample_aspect_ratio) * pStream->codec->width / pStream->codec->height);
+					st->fAspect = (float)(av_q2d(pStream->sample_aspect_ratio) * par->width / par->height);
 				
-				st->iBitsPerPixel = pStream->codec->bits_per_coded_sample;
+				st->iBitsPerPixel = par->bits_per_coded_sample;
 
 				if ( m_pInput->IsStreamType(DVDSTREAM_TYPE_DVD) )
 				{
-					if (pStream->codec->codec_id == AV_CODEC_ID_PROBE)
+					if (par->codec_id == AV_CODEC_ID_PROBE)
 					{
 						// fix MPEG-1/MPEG-2 video stream probe returning AV_CODEC_ID_PROBE for still frames.
 						// ffmpeg issue 1871, regression from ffmpeg r22831.
 						if ((pStream->id & 0xF0) == 0xE0)
 						{
-							pStream->codec->codec_id = AV_CODEC_ID_MPEG2VIDEO;
-							pStream->codec->codec_tag = MKTAG('M','P','2','V');
+							par->codec_id = AV_CODEC_ID_MPEG2VIDEO;
+							par->codec_tag = MKTAG('M','P','2','V');
 							CLog::Log(LOGERROR, "%s - AV_CODEC_ID_PROBE detected, forcing AV_CODEC_ID_MPEG2VIDEO", __FUNCTION__);
 						}
 					}
@@ -1002,8 +1014,8 @@ void CDVDDemuxFFmpeg::AddStream(int iId)
 		// Generic stuff
 		if (pStream->duration != (int64_t)AV_NOPTS_VALUE) m_streams[iId]->iDuration = (int)((pStream->duration / AV_TIME_BASE) & 0xFFFFFFFF);
 
-		m_streams[iId]->codec = pStream->codec->codec_id;
-		m_streams[iId]->codec_fourcc = pStream->codec->codec_tag;
+		m_streams[iId]->codec = par->codec_id;
+		m_streams[iId]->codec_fourcc = par->codec_tag;
 		m_streams[iId]->iId = iId;
 		m_streams[iId]->source = STREAM_SOURCE_DEMUX;
 		m_streams[iId]->pPrivate = pStream;
@@ -1013,11 +1025,11 @@ void CDVDDemuxFFmpeg::AddStream(int iId)
 		if (langTag)
 			strncpy(m_streams[iId]->language, langTag->value, 3);
 
-		if( pStream->codec->extradata && pStream->codec->extradata_size > 0 )
+		if( par->extradata && par->extradata_size > 0 )
 		{
-			m_streams[iId]->ExtraSize = pStream->codec->extradata_size;
-			m_streams[iId]->ExtraData = new BYTE[pStream->codec->extradata_size];
-			memcpy(m_streams[iId]->ExtraData, pStream->codec->extradata, pStream->codec->extradata_size);
+			m_streams[iId]->ExtraSize = par->extradata_size;
+			m_streams[iId]->ExtraData = new BYTE[par->extradata_size];
+			memcpy(m_streams[iId]->ExtraData, par->extradata, par->extradata_size);
 		}
 
 		if( m_pInput->IsStreamType(DVDSTREAM_TYPE_DVD) )

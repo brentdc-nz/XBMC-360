@@ -38,11 +38,11 @@ static int mpsub_probe(AVProbeData *p)
 
     while (ptr < ptr_end) {
         int inc;
-        int n;
 
-        if (!memcmp(ptr, "FORMAT=TIME", 11) ||
-            sscanf(ptr, "FORMAT=%d", &n) == 1)
-            return AVPROBE_SCORE_MAX/2;
+        if (!memcmp(ptr, "FORMAT=TIME", 11))
+            return AVPROBE_SCORE_EXTENSION;
+        if (!memcmp(ptr, "FORMAT=", 7))
+            return AVPROBE_SCORE_EXTENSION / 3;
         inc = ff_subtitles_next_line(ptr);
         if (!inc)
             break;
@@ -56,16 +56,16 @@ static int mpsub_read_header(AVFormatContext *s)
     MPSubContext *mpsub = s->priv_data;
     AVStream *st;
     AVBPrint buf;
-    AVRational pts_info = av_make_q(100, 1); // ts based by default
+    AVRational pts_info = { 100, 1 }; // ts based by default
     int res = 0;
-    float multiplier = 100.0;
-    float current_pts = 0;
+    int multiplier = 100;
+    double current_pts = 0;
 
     av_bprint_init(&buf, 0, AV_BPRINT_SIZE_UNLIMITED);
 
-    while (!url_feof(s->pb)) {
+    while (!avio_feof(s->pb)) {
         char line[1024];
-        float start, duration;
+        double start, duration;
         int fps, len = ff_get_line(s->pb, line, sizeof(line));
 
         if (!len)
@@ -75,9 +75,9 @@ static int mpsub_read_header(AVFormatContext *s)
 
         if (sscanf(line, "FORMAT=%d", &fps) == 1 && fps > 3 && fps < 100) {
             /* frame based timing */
-            pts_info = av_make_q(fps, 1);
-            multiplier = 1.0;
-        } else if (sscanf(line, "%f %f", &start, &duration) == 2) {
+            { AVRational tmp__0 = { fps, 1 }; pts_info = tmp__0; }
+            multiplier = 1;
+        } else if (sscanf(line, "%lf %lf", &start, &duration) == 2) {
             AVPacket *sub;
             const int64_t pos = avio_tell(s->pb);
 
@@ -97,15 +97,20 @@ static int mpsub_read_header(AVFormatContext *s)
     }
 
     st = avformat_new_stream(s, NULL);
-    if (!st)
-        return AVERROR(ENOMEM);
+    if (!st) {
+        res = AVERROR(ENOMEM);
+        goto end;
+    }
     avpriv_set_pts_info(st, 64, pts_info.den, pts_info.num);
-    st->codec->codec_type = AVMEDIA_TYPE_SUBTITLE;
-    st->codec->codec_id   = AV_CODEC_ID_TEXT;
+    st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
+    st->codecpar->codec_id   = AV_CODEC_ID_TEXT;
 
-    ff_subtitles_queue_finalize(&mpsub->q);
+    ff_subtitles_queue_finalize(s, &mpsub->q);
 
 end:
+    if (res < 0)
+        ff_subtitles_queue_clean(&mpsub->q);
+
     av_bprint_finalize(&buf, NULL);
     return res;
 }
@@ -132,22 +137,14 @@ static int mpsub_read_close(AVFormatContext *s)
 }
 
 AVInputFormat ff_mpsub_demuxer = {
-    "mpsub", /* name */
-    NULL_IF_CONFIG_SMALL("MPlayer subtitles"), /* long_name */
-    0, /* flags */
-    "sub", /* extensions */
-    0, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(MPSubContext), /* priv_data_size */
-    mpsub_probe, /* read_probe */
-    mpsub_read_header, /* read_header */
-    mpsub_read_packet, /* read_packet */
-    mpsub_read_close, /* read_close */
-    0, /* read_seek */
-    0, /* read_timestamp */
-    0, /* read_play */
-    0, /* read_pause */
-    mpsub_read_seek, /* read_seek2 */
+    "mpsub",
+    NULL_IF_CONFIG_SMALL("MPlayer subtitles"),
+    0, "sub",
+    0, 0, 0, 0, 0, sizeof(MPSubContext),
+    mpsub_probe,
+    mpsub_read_header,
+    mpsub_read_packet,
+    mpsub_read_close,
+    0, 0, 0, 0, mpsub_read_seek,
+
 };

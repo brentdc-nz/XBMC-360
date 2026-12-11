@@ -101,7 +101,7 @@ static int eightsvx_decode_frame(AVCodecContext *avctx, void *data,
         }
         if (avpkt->size < (hdr_size + 1) * avctx->channels) {
             av_log(avctx, AV_LOG_ERROR, "packet size is too small\n");
-            return AVERROR(EINVAL);
+            return AVERROR_INVALIDDATA;
         }
 
         esc->fib_acc[0] = avpkt->data[1] + 128;
@@ -124,7 +124,7 @@ static int eightsvx_decode_frame(AVCodecContext *avctx, void *data,
     }
     if (!esc->data[0]) {
         av_log(avctx, AV_LOG_ERROR, "unexpected empty packet\n");
-        return AVERROR(EINVAL);
+        return AVERROR_INVALIDDATA;
     }
 
     /* decode next piece of data from the buffer */
@@ -136,10 +136,8 @@ static int eightsvx_decode_frame(AVCodecContext *avctx, void *data,
 
     /* get output buffer */
     frame->nb_samples = buf_size * 2;
-    if ((ret = ff_get_buffer(avctx, frame)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
-    }
 
     for (ch = 0; ch < avctx->channels; ch++) {
         delta_decode(frame->data[ch], &esc->data[ch][esc->data_idx],
@@ -187,62 +185,36 @@ static av_cold int eightsvx_decode_close(AVCodecContext *avctx)
 }
 
 #if CONFIG_EIGHTSVX_FIB_DECODER
-static const enum AVSampleFormat _ff_8svx_fmts_1[] = { AV_SAMPLE_FMT_U8P,
+static const enum AVSampleFormat tmp__0[] = { AV_SAMPLE_FMT_U8P,
                                                     AV_SAMPLE_FMT_NONE };
 AVCodec ff_eightsvx_fib_decoder = {
-        "8svx_fib", /* name */
-        NULL_IF_CONFIG_SMALL("8SVX fibonacci"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_8SVX_FIB, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        _ff_8svx_fmts_1, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof (EightSvxContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        eightsvx_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        eightsvx_decode_frame, /* decode */
-        eightsvx_decode_close, /* close */
-    };
+  "8svx_fib",
+  NULL_IF_CONFIG_SMALL("8SVX fibonacci"),
+  AVMEDIA_TYPE_AUDIO,
+  AV_CODEC_ID_8SVX_FIB,
+  AV_CODEC_CAP_DR1,
+  0, 0, 0, tmp__0,
+  0, 0, 0, 0, 0, sizeof (EightSvxContext),
+  0, 0, 0, 0, 0, eightsvx_decode_init,
+  0, 0, eightsvx_decode_frame,
+  eightsvx_decode_close,
+
+};
 #endif
 #if CONFIG_EIGHTSVX_EXP_DECODER
-static const enum AVSampleFormat _ff_8svx_fmts_2[] = { AV_SAMPLE_FMT_U8P,
+static const enum AVSampleFormat tmp__1[] = { AV_SAMPLE_FMT_U8P,
                                                     AV_SAMPLE_FMT_NONE };
 AVCodec ff_eightsvx_exp_decoder = {
-        "8svx_exp", /* name */
-        NULL_IF_CONFIG_SMALL("8SVX exponential"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_8SVX_EXP, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        _ff_8svx_fmts_2, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof (EightSvxContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        eightsvx_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        eightsvx_decode_frame, /* decode */
-        eightsvx_decode_close, /* close */
-    };
+  "8svx_exp",
+  NULL_IF_CONFIG_SMALL("8SVX exponential"),
+  AVMEDIA_TYPE_AUDIO,
+  AV_CODEC_ID_8SVX_EXP,
+  AV_CODEC_CAP_DR1,
+  0, 0, 0, tmp__1,
+  0, 0, 0, 0, 0, sizeof (EightSvxContext),
+  0, 0, 0, 0, 0, eightsvx_decode_init,
+  0, 0, eightsvx_decode_frame,
+  eightsvx_decode_close,
+
+};
 #endif

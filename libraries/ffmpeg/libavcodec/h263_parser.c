@@ -88,9 +88,9 @@ static int h263_parse(AVCodecParserContext *s,
 }
 
 AVCodecParser ff_h263_parser = {
-        { AV_CODEC_ID_H263 }, /* codec_ids */
-        sizeof(ParseContext), /* priv_data_size */
-        0, /* parser_init */
-        h263_parse, /* parser_parse */
-        ff_parse_close, /* parser_close */
-    };
+    { AV_CODEC_ID_H263 },
+    sizeof(ParseContext),
+    0, h263_parse,
+    ff_parse_close,
+
+};

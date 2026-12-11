@@ -114,6 +114,27 @@ long XBFS_lseek(int fd, long lPos, int iWhence)
     return -1;
 }
 
+// The length of an open file, 64-bit: FFmpeg's smb protocol asks with AVSEEK_SIZE, where
+// 32 bits said nothing of a file of 2 GB or more
+__int64 XBFS_filelengthi64(int fd)
+{
+    XFILE::CFile* pFile = g_emuFileWrapper.GetFileXbmcByDescriptor(fd);
+    if (pFile != NULL)
+      return pFile->GetLength();
+
+    if (!IS_STD_DESCRIPTOR(fd))
+    {
+      // not an emulated file: its length from its current and end positions
+      __int64 iCur = _lseeki64(fd, 0, SEEK_CUR);
+      if (iCur < 0)
+        return -1;
+      __int64 iEnd = _lseeki64(fd, 0, SEEK_END);
+      _lseeki64(fd, iCur, SEEK_SET);
+      return iEnd;
+    }
+    return -1;
+}
+
 int XBFS_fstat(int fd, struct stat* buffer)
 {
     XFILE::CFile* pFile = g_emuFileWrapper.GetFileXbmcByDescriptor(fd);

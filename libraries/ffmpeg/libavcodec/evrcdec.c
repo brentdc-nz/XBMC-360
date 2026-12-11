@@ -26,6 +26,7 @@
  */
 
 #include "libavutil/mathematics.h"
+#include "libavutil/opt.h"
 #include "avcodec.h"
 #include "internal.h"
 #include "get_bits.h"
@@ -66,6 +67,10 @@ typedef struct EVRCAFrame {
 } EVRCAFrame;
 
 typedef struct EVRCContext {
+    AVClass *class;
+
+    int              postfilter;
+
     GetBitContext    gb;
     evrc_packet_rate bitrate;
     evrc_packet_rate last_valid_bitrate;
@@ -276,7 +281,7 @@ static av_cold int evrc_decode_init(AVCodecContext *avctx)
  */
 static int decode_lspf(EVRCContext *e)
 {
-    const float **codebooks = evrc_lspq_codebooks[e->bitrate];
+    const float * const *codebooks = evrc_lspq_codebooks[e->bitrate];
     int i, j, k = 0;
 
     for (i = 0; i < evrc_lspq_nb_codebooks[e->bitrate]; i++) {
@@ -746,7 +751,7 @@ static int evrc_decode_frame(AVCodecContext *avctx, void *data,
     int   i, j, ret, error_flag = 0;
 
     frame->nb_samples = 160;
-    if ((ret = ff_get_buffer(avctx, frame)) < 0)
+    if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
         return ret;
     samples = (float *)frame->data[0];
 
@@ -760,7 +765,8 @@ static int evrc_decode_frame(AVCodecContext *avctx, void *data,
                                  && !e->prev_error_flag)
         goto erasure;
 
-    init_get_bits(&e->gb, buf, 8 * buf_size);
+    if ((ret = init_get_bits8(&e->gb, buf, buf_size)) < 0)
+        return ret;
     memset(&e->frame, 0, sizeof(EVRCAFrame));
 
     unpack_frame(e);
@@ -875,9 +881,11 @@ static int evrc_decode_frame(AVCodecContext *avctx, void *data,
         memmove(e->pitch, e->pitch + subframe_size, ACB_SIZE * sizeof(float));
 
         synthesis_filter(e->pitch + ACB_SIZE, ilpc,
-                         e->synthesis, subframe_size, tmp);
-        postfilter(e, tmp, ilpc, samples, pitch_lag,
-                   &postfilter_coeffs[e->bitrate], subframe_size);
+                         e->synthesis, subframe_size,
+                         e->postfilter ? tmp : samples);
+        if (e->postfilter)
+            postfilter(e, tmp, ilpc, samples, pitch_lag,
+                       &postfilter_coeffs[e->bitrate], subframe_size);
 
         samples += subframe_size;
     }
@@ -905,28 +913,31 @@ erasure:
     return avpkt->size;
 }
 
+#define OFFSET(x) offsetof(EVRCContext, x)
+#define AD AV_OPT_FLAG_AUDIO_PARAM | AV_OPT_FLAG_DECODING_PARAM
+
+static const AVOption options[] = {
+    { "postfilter", "enable postfilter", OFFSET(postfilter), AV_OPT_TYPE_BOOL, {1}, 0, 1, AD },
+    { NULL }
+};
+
+static const AVClass evrcdec_class = {
+    "evrc",
+    av_default_item_name,
+    options,
+    LIBAVUTIL_VERSION_INT,
+
+};
+
 AVCodec ff_evrc_decoder = {
-        "evrc", /* name */
-        NULL_IF_CONFIG_SMALL("EVRC (Enhanced Variable Rate Codec)"), /* long_name */
-        AVMEDIA_TYPE_AUDIO, /* type */
-        AV_CODEC_ID_EVRC, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        0, /* priv_class */
-        0, /* profiles */
-        sizeof(EVRCContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        evrc_decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        evrc_decode_frame, /* decode */
-    };
+    "evrc",
+    NULL_IF_CONFIG_SMALL("EVRC (Enhanced Variable Rate Codec)"),
+    AVMEDIA_TYPE_AUDIO,
+    AV_CODEC_ID_EVRC,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 0, &evrcdec_class,
+    0, 0, sizeof(EVRCContext),
+    0, 0, 0, 0, 0, evrc_decode_init,
+    0, 0, evrc_decode_frame,
+
+};

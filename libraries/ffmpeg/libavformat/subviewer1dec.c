@@ -36,7 +36,7 @@ static int subviewer1_probe(AVProbeData *p)
     const unsigned char *ptr = p->buf;
 
     if (strstr(ptr, "******** START SCRIPT ********"))
-        return AVPROBE_SCORE_MAX / 2;
+        return AVPROBE_SCORE_EXTENSION;
     return 0;
 }
 
@@ -50,10 +50,10 @@ static int subviewer1_read_header(AVFormatContext *s)
     if (!st)
         return AVERROR(ENOMEM);
     avpriv_set_pts_info(st, 64, 1, 1);
-    st->codec->codec_type = AVMEDIA_TYPE_SUBTITLE;
-    st->codec->codec_id   = AV_CODEC_ID_SUBVIEWER1;
+    st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
+    st->codecpar->codec_id   = AV_CODEC_ID_SUBVIEWER1;
 
-    while (!url_feof(s->pb)) {
+    while (!avio_feof(s->pb)) {
         char line[4096];
         int len = ff_get_line(s->pb, line, sizeof(line));
         int hh, mm, ss;
@@ -77,8 +77,10 @@ static int subviewer1_read_header(AVFormatContext *s)
                     sub->duration = pts_start - sub->pts;
             } else {
                 sub = ff_subtitles_queue_insert(&subviewer1->q, line, len, 0);
-                if (!sub)
+                if (!sub) {
+                    ff_subtitles_queue_clean(&subviewer1->q);
                     return AVERROR(ENOMEM);
+                }
                 sub->pos = pos;
                 sub->pts = pts_start;
                 sub->duration = -1;
@@ -86,7 +88,7 @@ static int subviewer1_read_header(AVFormatContext *s)
         }
     }
 
-    ff_subtitles_queue_finalize(&subviewer1->q);
+    ff_subtitles_queue_finalize(s, &subviewer1->q);
     return 0;
 }
 
@@ -112,22 +114,14 @@ static int subviewer1_read_close(AVFormatContext *s)
 }
 
 AVInputFormat ff_subviewer1_demuxer = {
-    "subviewer1", /* name */
-    NULL_IF_CONFIG_SMALL("SubViewer v1 subtitle format"), /* long_name */
-    0, /* flags */
-    "sub", /* extensions */
-    0, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(SubViewer1Context), /* priv_data_size */
-    subviewer1_probe, /* read_probe */
-    subviewer1_read_header, /* read_header */
-    subviewer1_read_packet, /* read_packet */
-    subviewer1_read_close, /* read_close */
-    0, /* read_seek */
-    0, /* read_timestamp */
-    0, /* read_play */
-    0, /* read_pause */
-    subviewer1_read_seek, /* read_seek2 */
+    "subviewer1",
+    NULL_IF_CONFIG_SMALL("SubViewer v1 subtitle format"),
+    0, "sub",
+    0, 0, 0, 0, 0, sizeof(SubViewer1Context),
+    subviewer1_probe,
+    subviewer1_read_header,
+    subviewer1_read_packet,
+    subviewer1_read_close,
+    0, 0, 0, 0, subviewer1_read_seek,
+
 };

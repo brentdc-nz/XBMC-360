@@ -1,5 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- FFmpeg 4.0.6 converted to C89 for the XDK compiler (see ..\..\README.xbox360.md) -->
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Xbox 360">
       <Configuration>Debug</Configuration>
@@ -39,132 +40,153 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'" Label="PropertySheets">
+  <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <_ProjectFileVersion>10.0.30319.1</_ProjectFileVersion>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">$(Platform)\$(Configuration)\</IntDir>
-    <OutputFile Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">$(IntDir)$(ProjectName).lib</OutputFile>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">$(Platform)\$(Configuration)\</IntDir>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">$(Platform)\$(Configuration)\</IntDir>
-    <OutputFile Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">$(IntDir)$(ProjectName).lib</OutputFile>
+    <OutDir>$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(Platform)\$(Configuration)\</IntDir>
+    <OutputFile>$(IntDir)$(ProjectName).lib</OutputFile>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
-      <AdditionalIncludeDirectories>..\external\include;..\..</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;DEBUG;_XBOX;HAVE_AV_CONFIG_H</PreprocessorDefinitions>
-      <MinimalRebuild>true</MinimalRebuild>
-      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <WarningLevel>Level3</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <CompileAs>CompileAsC</CompileAs>
-      <DisableSpecificWarnings>4305</DisableSpecificWarnings>
-      <ForcedIncludeFiles>config.h</ForcedIncludeFiles>
-      <InlineAssemblyOptimization>true</InlineAssemblyOptimization>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">
-    <ClCompile>
-      <Optimization>MaxSpeed</Optimization>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>..\external\include;..\..</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;_XBOX;LTCG</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..;..\..\compat\atomics\win32;..\external\include;..\external\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_DEBUG;DEBUG;_XBOX;HAVE_AV_CONFIG_H;inline=__inline;PTW32_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4305</DisableSpecificWarnings>
-      <ForcedIncludeFiles>config.h</ForcedIncludeFiles>
+      <DisableSpecificWarnings>4018;4101;4146;4244;4305;4554;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>xbox360-compat.h</ForcedIncludeFiles>
       <CompileAs>CompileAsC</CompileAs>
-      <TrapIntegerDividesOptimization>true</TrapIntegerDividesOptimization>
-      <PreschedulingOptimization>true</PreschedulingOptimization>
-      <InlineAssemblyOptimization>true</InlineAssemblyOptimization>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>..\external\include;..\..</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;_XBOX;HAVE_AV_CONFIG_H</PreprocessorDefinitions>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <AdditionalIncludeDirectories>..\..;..\..\compat\atomics\win32;..\external\include;..\external\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;_XBOX;HAVE_AV_CONFIG_H;inline=__inline;PTW32_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4305</DisableSpecificWarnings>
-      <ForcedIncludeFiles>config.h</ForcedIncludeFiles>
+      <DisableSpecificWarnings>4018;4101;4146;4244;4305;4554;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>xbox360-compat.h</ForcedIncludeFiles>
+      <CompileAs>CompileAsC</CompileAs>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <TrapIntegerDividesOptimization>true</TrapIntegerDividesOptimization>
       <PreschedulingOptimization>true</PreschedulingOptimization>
-      <InlineAssemblyOptimization>true</InlineAssemblyOptimization>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <AdditionalIncludeDirectories>..\..;..\..\compat\atomics\win32;..\external\include;..\external\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;LTCG;_XBOX;HAVE_AV_CONFIG_H;inline=__inline;PTW32_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <StringPooling>true</StringPooling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <DisableSpecificWarnings>4018;4101;4146;4244;4305;4554;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>xbox360-compat.h</ForcedIncludeFiles>
       <CompileAs>CompileAsC</CompileAs>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TrapIntegerDividesOptimization>true</TrapIntegerDividesOptimization>
+      <PreschedulingOptimization>true</PreschedulingOptimization>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\libavutil\adler32.c" />
     <ClCompile Include="..\..\libavutil\aes.c" />
+    <ClCompile Include="..\..\libavutil\aes_ctr.c" />
     <ClCompile Include="..\..\libavutil\audio_fifo.c" />
     <ClCompile Include="..\..\libavutil\avstring.c" />
     <ClCompile Include="..\..\libavutil\base64.c" />
     <ClCompile Include="..\..\libavutil\blowfish.c" />
     <ClCompile Include="..\..\libavutil\bprint.c" />
+    <ClCompile Include="..\..\libavutil\buffer.c" />
+    <ClCompile Include="..\..\libavutil\camellia.c" />
+    <ClCompile Include="..\..\libavutil\cast5.c" />
     <ClCompile Include="..\..\libavutil\channel_layout.c" />
+    <ClCompile Include="..\..\libavutil\color_utils.c" />
     <ClCompile Include="..\..\libavutil\cpu.c" />
     <ClCompile Include="..\..\libavutil\crc.c" />
     <ClCompile Include="..\..\libavutil\des.c" />
     <ClCompile Include="..\..\libavutil\dict.c" />
+    <ClCompile Include="..\..\libavutil\display.c" />
+    <ClCompile Include="..\..\libavutil\downmix_info.c" />
+    <ClCompile Include="..\..\libavutil\encryption_info.c" />
     <ClCompile Include="..\..\libavutil\error.c" />
     <ClCompile Include="..\..\libavutil\eval.c" />
     <ClCompile Include="..\..\libavutil\fifo.c" />
     <ClCompile Include="..\..\libavutil\file.c" />
+    <ClCompile Include="..\..\libavutil\file_open.c" />
+    <ClCompile Include="..\..\libavutil\fixed_dsp.c" />
     <ClCompile Include="..\..\libavutil\float_dsp.c" />
+    <ClCompile Include="..\..\libavutil\frame.c" />
+    <ClCompile Include="..\..\libavutil\hash.c" />
     <ClCompile Include="..\..\libavutil\hmac.c" />
+    <ClCompile Include="..\..\libavutil\hwcontext.c" />
     <ClCompile Include="..\..\libavutil\imgutils.c" />
     <ClCompile Include="..\..\libavutil\integer.c" />
-    <ClCompile Include="..\..\libavutil\intfloat_readwrite.c" />
+    <ClCompile Include="..\..\libavutil\intmath.c" />
     <ClCompile Include="..\..\libavutil\lfg.c" />
     <ClCompile Include="..\..\libavutil\lls.c" />
     <ClCompile Include="..\..\libavutil\log.c" />
     <ClCompile Include="..\..\libavutil\log2_tab.c" />
     <ClCompile Include="..\..\libavutil\lzo.c" />
+    <ClCompile Include="..\..\libavutil\mastering_display_metadata.c" />
     <ClCompile Include="..\..\libavutil\mathematics.c" />
     <ClCompile Include="..\..\libavutil\md5.c" />
     <ClCompile Include="..\..\libavutil\mem.c" />
+    <ClCompile Include="..\..\libavutil\murmur3.c" />
     <ClCompile Include="..\..\libavutil\opt.c" />
     <ClCompile Include="..\..\libavutil\parseutils.c" />
     <ClCompile Include="..\..\libavutil\pixdesc.c" />
+    <ClCompile Include="..\..\libavutil\pixelutils.c" />
     <ClCompile Include="..\..\libavutil\random_seed.c" />
     <ClCompile Include="..\..\libavutil\rational.c" />
     <ClCompile Include="..\..\libavutil\rc4.c" />
+    <ClCompile Include="..\..\libavutil\reverse.c" />
+    <ClCompile Include="..\..\libavutil\ripemd.c" />
     <ClCompile Include="..\..\libavutil\samplefmt.c" />
     <ClCompile Include="..\..\libavutil\sha.c" />
+    <ClCompile Include="..\..\libavutil\sha512.c" />
+    <ClCompile Include="..\..\libavutil\slicethread.c" />
+    <ClCompile Include="..\..\libavutil\spherical.c" />
+    <ClCompile Include="..\..\libavutil\stereo3d.c" />
+    <ClCompile Include="..\..\libavutil\tea.c" />
+    <ClCompile Include="..\..\libavutil\threadmessage.c" />
     <ClCompile Include="..\..\libavutil\time.c" />
     <ClCompile Include="..\..\libavutil\timecode.c" />
     <ClCompile Include="..\..\libavutil\tree.c" />
+    <ClCompile Include="..\..\libavutil\twofish.c" />
     <ClCompile Include="..\..\libavutil\utils.c" />
-    <ClCompile Include="..\..\libavutil\xtea.c" />
     <ClCompile Include="..\..\libavutil\xga_font_data.c" />
-    <ClCompile Include="..\..\libavutil\compat_xbox360.c" />
+    <ClCompile Include="..\..\libavutil\xtea.c" />
+    <ClCompile Include="..\..\libavutil\xbox360\compat.c" />
     <ClCompile Include="..\..\libavutil\xbox360\float_dsp_vmx.c" />
+    <ClCompile Include="..\..\compat\strtod.c" />
+    <ClCompile Include="..\..\compat\msvcrt\snprintf.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

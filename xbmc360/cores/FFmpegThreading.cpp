@@ -6,7 +6,43 @@
 #include <pthread.h>
 
 extern "C" {
-#include "libavcodec\avcodec.h"
+#include "libavutil\log.h"
+}
+
+// FFmpeg's debug messages let through as notices, the first so many after each file is opened (ffmpeg_log_burst):
+// enough to say how far opening one got, without a line for every frame after
+static volatile long s_debugBurst = 0;
+
+void ffmpeg_log_burst(int lines)
+{
+	InterlockedExchange(&s_debugBurst, lines);
+}
+
+// FFmpeg's own messages, into our log: its errors and warnings as ours, what it reports
+// (AV_LOG_INFO) as notices, its verbose and debug ones as notices during a burst. A playback
+// that stops partway then says what FFmpeg last said
+static void ffmpeg_log_cb(void* ptr, int level, const char* fmt, va_list vl)
+{
+	if (level > av_log_get_level())
+		return;
+	if (level > AV_LOG_INFO && InterlockedDecrement(&s_debugBurst) < 0)
+	{
+		s_debugBurst = 0;
+		return;
+	}
+
+	char line[1024];
+	int printPrefix = 1;
+	av_log_format_line(ptr, level, fmt, vl, line, sizeof(line), &printPrefix);
+
+	size_t len = strlen(line);
+	while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+		line[--len] = 0;
+	if (!len)
+		return;
+
+	int ourLevel = level <= AV_LOG_ERROR ? LOGERROR : level <= AV_LOG_WARNING ? LOGWARNING : LOGNOTICE;
+	CLog::Log(ourLevel, "ffmpeg: %s", line);
 }
 
 // pthreads-win32 internal init/term for static lib builds (see README.Xbox)
@@ -27,43 +63,19 @@ static long WINAPI xbox360_InterlockedCompareExchange(long *dest, long exchange,
 	return InterlockedCompareExchange(dest, exchange, comparand);
 }
 
-// FFmpeg lock manager callback for thread-safe avcodec_open/close
-static int ffmpeg_lockmgr_cb(void **mutex, enum AVLockOp op)
-{
-	CRITICAL_SECTION **cs = (CRITICAL_SECTION **)mutex;
-	switch (op)
-	{
-	case AV_LOCK_CREATE:
-		*cs = (CRITICAL_SECTION *)av_malloc(sizeof(CRITICAL_SECTION));
-		if (!*cs) return 1;
-		InitializeCriticalSection(*cs);
-		return 0;
-	case AV_LOCK_OBTAIN:
-		EnterCriticalSection(*cs);
-		return 0;
-	case AV_LOCK_RELEASE:
-		LeaveCriticalSection(*cs);
-		return 0;
-	case AV_LOCK_DESTROY:
-		DeleteCriticalSection(*cs);
-		av_free(*cs);
-		*cs = NULL;
-		return 0;
-	}
-	return 1;
-}
-
+// FFmpeg 4 locks its codecs with pthreads itself: the lock manager 1.2 had (av_lockmgr_register)
+// is gone from it, and FFmpeg's own messages go to the log here
 void ffmpeg_threading_init(void)
 {
 	ptw32_processInitialize();
 	ptw32_interlocked_compare_exchange = xbox360_InterlockedCompareExchange;
 
-	if (av_lockmgr_register(ffmpeg_lockmgr_cb))
-		CLog::Log(LOGERROR, "ffmpeg_threading_init - Failed to register FFmpeg lock manager!");
+	// Debug, so the bursts can be had: outside one, the callback drops them before formatting
+	av_log_set_level(AV_LOG_DEBUG);
+	av_log_set_callback(ffmpeg_log_cb);
 }
 
 void ffmpeg_threading_deinit(void)
 {
-	av_lockmgr_register(NULL);
 	ptw32_processTerminate();
 }

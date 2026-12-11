@@ -43,8 +43,8 @@ typedef struct {
     int chars_per_frame; /**< characters to send decoder per frame;
                               set by private options as characters per second, and then
                               converted to characters per frame at runtime */
-    char *video_size;    /**< video size (WxH pixels) (private option) */
-    char *framerate;     /**< frames per second (private option) */
+    int width, height;    /**< video size (WxH pixels) (private option) */
+    AVRational framerate; /**< frames per second (private option) */
     uint64_t fsize;  /**< file size less metadata buffer */
 } BinDemuxContext;
 
@@ -54,32 +54,18 @@ static AVStream * init_stream(AVFormatContext *s)
     AVStream *st = avformat_new_stream(s, NULL);
     if (!st)
         return NULL;
-    st->codec->codec_tag   = 0;
-    st->codec->codec_type  = AVMEDIA_TYPE_VIDEO;
+    st->codecpar->codec_tag   = 0;
+    st->codecpar->codec_type  = AVMEDIA_TYPE_VIDEO;
 
-    if (bin->video_size) {
-        if (av_parse_video_size(&st->codec->width, &st->codec->height, bin->video_size) < 0) {
-            av_log(s, AV_LOG_ERROR, "Could not parse video size: '%s'\n", bin->video_size);
-            return NULL;
-        }
-    } else {
-        st->codec->width  = (80<<3);
-        st->codec->height = (25<<4);
+    if (!bin->width) {
+        st->codecpar->width  = (80<<3);
+        st->codecpar->height = (25<<4);
     }
 
-    if (bin->framerate) {
-        AVRational framerate;
-        if (av_parse_video_rate(&framerate, bin->framerate) < 0) {
-            av_log(s, AV_LOG_ERROR, "Could not parse framerate: '%s'\n", bin->framerate);
-            return NULL;
-        }
-        avpriv_set_pts_info(st, 60, framerate.den, framerate.num);
-    } else {
-        avpriv_set_pts_info(st, 60, 1, 25);
-    }
+    avpriv_set_pts_info(st, 60, bin->framerate.den, bin->framerate.num);
 
     /* simulate tty display speed */
-    bin->chars_per_frame = FFMAX(av_q2d(st->time_base) * bin->chars_per_frame, 1);
+    bin->chars_per_frame = av_clip(av_q2d(st->time_base) * bin->chars_per_frame, 1, INT_MAX);
 
     return st;
 }
@@ -88,9 +74,9 @@ static AVStream * init_stream(AVFormatContext *s)
 /**
  * Given filesize and width, calculate height (assume font_height of 16)
  */
-static void calculate_height(AVCodecContext *avctx, uint64_t fsize)
+static void calculate_height(AVCodecParameters *par, uint64_t fsize)
 {
-    avctx->height = (fsize / ((avctx->width>>3)*2)) << 4;
+    par->height = (fsize / ((par->width>>3)*2)) << 4;
 }
 #endif
 
@@ -133,12 +119,59 @@ static int next_tag_read(AVFormatContext *avctx, uint64_t *fsize)
     return 0;
 }
 
-static void predict_width(AVCodecContext *avctx, uint64_t fsize, int got_width)
+static void predict_width(AVCodecParameters *par, uint64_t fsize, int got_width)
 {
     /** attempt to guess width */
     if (!got_width)
-        avctx->width = fsize > 4000 ? (160<<3) : (80<<3);
+        par->width = fsize > 4000 ? (160<<3) : (80<<3);
 }
+
+static int bin_probe(AVProbeData *p)
+{
+    const uint8_t *d = p->buf;
+    int magic = 0, sauce = 0;
+    int invisible = 0;
+    int i;
+
+    if (p->buf_size > 256)
+        magic = !memcmp(d + p->buf_size - 256, next_magic, sizeof(next_magic));
+    if (p->buf_size > 128)
+        sauce = !memcmp(d + p->buf_size - 128, "SAUCE00", 7);
+
+    if (magic)
+        return AVPROBE_SCORE_EXTENSION + 1;
+
+    if (av_match_ext(p->filename, "bin")) {
+        AVCodecParameters par;
+        int got_width = 0;
+        par.width = par.height = 0;
+        if (sauce)
+            return AVPROBE_SCORE_EXTENSION + 1;
+
+        predict_width(&par, p->buf_size, got_width);
+        if (par.width <= 0)
+            return 0;
+        calculate_height(&par, p->buf_size);
+        if (par.height <= 0)
+            return 0;
+
+        for (i = 0; i < p->buf_size - 256;  i+=2) {
+            if ((d[i+1] & 15) == (d[i+1] >> 4) && d[i] && d[i] != 0xFF && d[i] != ' ') {
+                invisible ++;
+            }
+        }
+
+        if (par.width * par.height * 2 / (8*16) == p->buf_size)
+            return AVPROBE_SCORE_MAX / 2;
+        return 0;
+    }
+
+    if (sauce)
+        return 1;
+
+    return 0;
+}
+
 
 static int bintext_read_header(AVFormatContext *s)
 {
@@ -148,23 +181,21 @@ static int bintext_read_header(AVFormatContext *s)
     AVStream *st = init_stream(s);
     if (!st)
         return AVERROR(ENOMEM);
-    st->codec->codec_id    = AV_CODEC_ID_BINTEXT;
+    st->codecpar->codec_id    = AV_CODEC_ID_BINTEXT;
 
-    st->codec->extradata_size = 2;
-    st->codec->extradata = av_malloc(st->codec->extradata_size + FF_INPUT_BUFFER_PADDING_SIZE);
-    if (!st->codec->extradata)
+    if (ff_alloc_extradata(st->codecpar, 2))
         return AVERROR(ENOMEM);
-    st->codec->extradata[0] = 16;
-    st->codec->extradata[1] = 0;
+    st->codecpar->extradata[0] = 16;
+    st->codecpar->extradata[1] = 0;
 
-    if (pb->seekable) {
+    if (pb->seekable & AVIO_SEEKABLE_NORMAL) {
         int got_width = 0;
         bin->fsize = avio_size(pb);
         if (ff_sauce_read(s, &bin->fsize, &got_width, 0) < 0)
             next_tag_read(s, &bin->fsize);
-        if (!bin->video_size) {
-            predict_width(st->codec, bin->fsize, got_width);
-            calculate_height(st->codec, bin->fsize);
+        if (!bin->width) {
+            predict_width(st->codecpar, bin->fsize, got_width);
+            calculate_height(st->codecpar, bin->fsize);
         }
         avio_seek(pb, 0, SEEK_SET);
     }
@@ -195,31 +226,30 @@ static int xbin_read_header(AVFormatContext *s)
         return AVERROR(ENOMEM);
 
     avio_skip(pb, 5);
-    st->codec->width   = avio_rl16(pb)<<3;
-    st->codec->height  = avio_rl16(pb);
+    st->codecpar->width   = avio_rl16(pb)<<3;
+    st->codecpar->height  = avio_rl16(pb);
     fontheight         = avio_r8(pb);
-    st->codec->height *= fontheight;
+    st->codecpar->height *= fontheight;
     flags              = avio_r8(pb);
 
-    st->codec->extradata_size = 2;
+    st->codecpar->extradata_size = 2;
     if ((flags & BINTEXT_PALETTE))
-        st->codec->extradata_size += 48;
+        st->codecpar->extradata_size += 48;
     if ((flags & BINTEXT_FONT))
-        st->codec->extradata_size += fontheight * (flags & 0x10 ? 512 : 256);
-    st->codec->codec_id    = flags & 4 ? AV_CODEC_ID_XBIN : AV_CODEC_ID_BINTEXT;
+        st->codecpar->extradata_size += fontheight * (flags & 0x10 ? 512 : 256);
+    st->codecpar->codec_id    = flags & 4 ? AV_CODEC_ID_XBIN : AV_CODEC_ID_BINTEXT;
 
-    st->codec->extradata = av_malloc(st->codec->extradata_size + FF_INPUT_BUFFER_PADDING_SIZE);
-    if (!st->codec->extradata)
+    if (ff_alloc_extradata(st->codecpar, st->codecpar->extradata_size))
         return AVERROR(ENOMEM);
-    st->codec->extradata[0] = fontheight;
-    st->codec->extradata[1] = flags;
-    if (avio_read(pb, st->codec->extradata + 2, st->codec->extradata_size - 2) < 0)
+    st->codecpar->extradata[0] = fontheight;
+    st->codecpar->extradata[1] = flags;
+    if (avio_read(pb, st->codecpar->extradata + 2, st->codecpar->extradata_size - 2) < 0)
         return AVERROR(EIO);
 
-    if (pb->seekable) {
-        bin->fsize = avio_size(pb) - 9 - st->codec->extradata_size;
+    if (pb->seekable & AVIO_SEEKABLE_NORMAL) {
+        bin->fsize = avio_size(pb) - 9 - st->codecpar->extradata_size;
         ff_sauce_read(s, &bin->fsize, NULL, 0);
-        avio_seek(pb, 9 + st->codec->extradata_size, SEEK_SET);
+        avio_seek(pb, 9 + st->codecpar->extradata_size, SEEK_SET);
     }
 
     return 0;
@@ -239,30 +269,28 @@ static int adf_read_header(AVFormatContext *s)
     st = init_stream(s);
     if (!st)
         return AVERROR(ENOMEM);
-    st->codec->codec_id    = AV_CODEC_ID_BINTEXT;
+    st->codecpar->codec_id    = AV_CODEC_ID_BINTEXT;
 
-    st->codec->extradata_size = 2 + 48 + 4096;
-    st->codec->extradata = av_malloc(st->codec->extradata_size + FF_INPUT_BUFFER_PADDING_SIZE);
-    if (!st->codec->extradata)
+    if (ff_alloc_extradata(st->codecpar, 2 + 48 + 4096))
         return AVERROR(ENOMEM);
-    st->codec->extradata[0] = 16;
-    st->codec->extradata[1] = BINTEXT_PALETTE|BINTEXT_FONT;
+    st->codecpar->extradata[0] = 16;
+    st->codecpar->extradata[1] = BINTEXT_PALETTE|BINTEXT_FONT;
 
-    if (avio_read(pb, st->codec->extradata + 2, 24) < 0)
+    if (avio_read(pb, st->codecpar->extradata + 2, 24) < 0)
         return AVERROR(EIO);
     avio_skip(pb, 144);
-    if (avio_read(pb, st->codec->extradata + 2 + 24, 24) < 0)
+    if (avio_read(pb, st->codecpar->extradata + 2 + 24, 24) < 0)
         return AVERROR(EIO);
-    if (avio_read(pb, st->codec->extradata + 2 + 48, 4096) < 0)
+    if (avio_read(pb, st->codecpar->extradata + 2 + 48, 4096) < 0)
         return AVERROR(EIO);
 
-    if (pb->seekable) {
+    if (pb->seekable & AVIO_SEEKABLE_NORMAL) {
         int got_width = 0;
         bin->fsize = avio_size(pb) - 1 - 192 - 4096;
-        st->codec->width = 80<<3;
+        st->codecpar->width = 80<<3;
         ff_sauce_read(s, &bin->fsize, &got_width, 0);
-        if (!bin->video_size)
-            calculate_height(st->codec, bin->fsize);
+        if (!bin->width)
+            calculate_height(st->codecpar, bin->fsize);
         avio_seek(pb, 1 + 192 + 4096, SEEK_SET);
     }
     return 0;
@@ -290,32 +318,30 @@ static int idf_read_header(AVFormatContext *s)
     AVStream *st;
     int got_width = 0;
 
-    if (!pb->seekable)
+    if (!(pb->seekable & AVIO_SEEKABLE_NORMAL))
         return AVERROR(EIO);
 
     st = init_stream(s);
     if (!st)
         return AVERROR(ENOMEM);
-    st->codec->codec_id    = AV_CODEC_ID_IDF;
+    st->codecpar->codec_id    = AV_CODEC_ID_IDF;
 
-    st->codec->extradata_size = 2 + 48 + 4096;
-    st->codec->extradata = av_malloc(st->codec->extradata_size + FF_INPUT_BUFFER_PADDING_SIZE);
-    if (!st->codec->extradata)
+    if (ff_alloc_extradata(st->codecpar, 2 + 48 + 4096))
         return AVERROR(ENOMEM);
-    st->codec->extradata[0] = 16;
-    st->codec->extradata[1] = BINTEXT_PALETTE|BINTEXT_FONT;
+    st->codecpar->extradata[0] = 16;
+    st->codecpar->extradata[1] = BINTEXT_PALETTE|BINTEXT_FONT;
 
     avio_seek(pb, avio_size(pb) - 4096 - 48, SEEK_SET);
 
-    if (avio_read(pb, st->codec->extradata + 2 + 48, 4096) < 0)
+    if (avio_read(pb, st->codecpar->extradata + 2 + 48, 4096) < 0)
         return AVERROR(EIO);
-    if (avio_read(pb, st->codec->extradata + 2, 48) < 0)
+    if (avio_read(pb, st->codecpar->extradata + 2, 48) < 0)
         return AVERROR(EIO);
 
     bin->fsize = avio_size(pb) - 12 - 4096 - 48;
     ff_sauce_read(s, &bin->fsize, &got_width, 0);
-    if (!bin->video_size)
-        calculate_height(st->codec, bin->fsize);
+    if (!bin->width)
+        calculate_height(st->codecpar, bin->fsize);
     avio_seek(pb, 12, SEEK_SET);
     return 0;
 }
@@ -331,7 +357,7 @@ static int read_packet(AVFormatContext *s,
             return AVERROR(EIO);
         bin->fsize = -1; /* done */
     } else if (!bin->fsize) {
-        if (url_feof(s->pb))
+        if (avio_feof(s->pb))
             return AVERROR(EIO);
         if (av_get_packet(s->pb, pkt, bin->chars_per_frame) < 0)
             return AVERROR(EIO);
@@ -345,121 +371,76 @@ static int read_packet(AVFormatContext *s,
 
 #define OFFSET(x) offsetof(BinDemuxContext, x)
 static const AVOption options[] = {
-    { "linespeed", "set simulated line speed (bytes per second)", OFFSET(chars_per_frame), AV_OPT_TYPE_INT, { 6000 }, 1, INT_MAX, AV_OPT_FLAG_DECODING_PARAM},
-    { "video_size", "set video size, such as 640x480 or hd720.", OFFSET(video_size), AV_OPT_TYPE_STRING, { 0 }, 0, 0, AV_OPT_FLAG_DECODING_PARAM },
-    { "framerate", "set framerate (frames per second)", OFFSET(framerate), AV_OPT_TYPE_STRING, { 0 }, 0, 0, AV_OPT_FLAG_DECODING_PARAM },
+    { "linespeed", "set simulated line speed (bytes per second)", OFFSET(chars_per_frame), AV_OPT_TYPE_INT, {6000}, 1, INT_MAX, AV_OPT_FLAG_DECODING_PARAM},
+    { "video_size", "set video size, such as 640x480 or hd720.", OFFSET(width), AV_OPT_TYPE_IMAGE_SIZE, {(intptr_t) NULL}, 0, 0, AV_OPT_FLAG_DECODING_PARAM },
+    { "framerate", "set framerate (frames per second)", OFFSET(framerate), AV_OPT_TYPE_VIDEO_RATE, {(intptr_t) "25"}, 0, INT_MAX, AV_OPT_FLAG_DECODING_PARAM },
     { NULL },
 };
 
-#ifdef MSC_STRUCTS
-/* C89: Cannot use compound literal (const AVClass[1]){{...}} in initializer.
- * Define static AVClass instances instead. */
-static const AVClass bintext_class = {
-    "Binary text demuxer",
-    av_default_item_name,
-    options,
-    LIBAVUTIL_VERSION_INT,
-};
-static const AVClass xbin_class = {
-    "eXtended BINary text (XBIN) demuxer",
-    av_default_item_name,
-    options,
-    LIBAVUTIL_VERSION_INT,
-};
-static const AVClass adf_class = {
-    "Artworx Data Format demuxer",
-    av_default_item_name,
-    options,
-    LIBAVUTIL_VERSION_INT,
-};
-static const AVClass idf_class = {
-    "iCE Draw File demuxer",
-    av_default_item_name,
-    options,
-    LIBAVUTIL_VERSION_INT,
-};
-#define CLASS_BINTEXT &bintext_class
-#define CLASS_XBIN    &xbin_class
-#define CLASS_ADF     &adf_class
-#define CLASS_IDF     &idf_class
-#else
-#define CLASS(name) \
-(const AVClass[1]){{ \
-    .class_name     = name, \
-    .item_name      = av_default_item_name, \
-    .option         = options, \
-    .version        = LIBAVUTIL_VERSION_INT, \
-}}
-#define CLASS_BINTEXT CLASS("Binary text demuxer")
-#define CLASS_XBIN    CLASS("eXtended BINary text (XBIN) demuxer")
-#define CLASS_ADF     CLASS("Artworx Data Format demuxer")
-#define CLASS_IDF     CLASS("iCE Draw File demuxer")
-#endif
+/* Xbox 360 (C89, through c99-to-c89): each demuxer's class is a variable of
+   its own, not a compound literal */
+#define CLASS(var, name) \
+static const AVClass var = { \
+    name, \
+    av_default_item_name, \
+    options, \
+    LIBAVUTIL_VERSION_INT, \
+ \
+}
 
 #if CONFIG_BINTEXT_DEMUXER
+CLASS(bintext_demuxer_class, "Binary text demuxer");
 AVInputFormat ff_bintext_demuxer = {
-    "bin", /* name */
-    NULL_IF_CONFIG_SMALL("Binary text"), /* long_name */
-    0, /* flags */
-    "bin", /* extensions */
-    0, /* codec_tag */
-    CLASS_BINTEXT, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(BinDemuxContext), /* priv_data_size */
-    0, /* read_probe */
-    bintext_read_header, /* read_header */
-    read_packet, /* read_packet */
+    "bin",
+    NULL_IF_CONFIG_SMALL("Binary text"),
+    0, 0, 0, &bintext_demuxer_class,
+    0, 0, 0, sizeof(BinDemuxContext),
+    bin_probe,
+    bintext_read_header,
+    read_packet,
+
 };
 #endif
 
 #if CONFIG_XBIN_DEMUXER
+CLASS(xbin_demuxer_class, "eXtended BINary text (XBIN) demuxer");
 AVInputFormat ff_xbin_demuxer = {
-    "xbin", /* name */
-    NULL_IF_CONFIG_SMALL("eXtended BINary text (XBIN)"), /* long_name */
-    0, /* flags */
-    0, /* extensions */
-    0, /* codec_tag */
-    CLASS_XBIN, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(BinDemuxContext), /* priv_data_size */
-    xbin_probe, /* read_probe */
-    xbin_read_header, /* read_header */
-    read_packet, /* read_packet */
+    "xbin",
+    NULL_IF_CONFIG_SMALL("eXtended BINary text (XBIN)"),
+    0, 0, 0, &xbin_demuxer_class,
+    0, 0, 0, sizeof(BinDemuxContext),
+    xbin_probe,
+    xbin_read_header,
+    read_packet,
+
 };
 #endif
 
 #if CONFIG_ADF_DEMUXER
+CLASS(adf_demuxer_class, "Artworx Data Format demuxer");
 AVInputFormat ff_adf_demuxer = {
-    "adf", /* name */
-    NULL_IF_CONFIG_SMALL("Artworx Data Format"), /* long_name */
-    0, /* flags */
-    "adf", /* extensions */
-    0, /* codec_tag */
-    CLASS_ADF, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(BinDemuxContext), /* priv_data_size */
-    0, /* read_probe */
-    adf_read_header, /* read_header */
-    read_packet, /* read_packet */
+    "adf",
+    NULL_IF_CONFIG_SMALL("Artworx Data Format"),
+    0, "adf",
+    0, &adf_demuxer_class,
+    0, 0, 0, sizeof(BinDemuxContext),
+    0, adf_read_header,
+    read_packet,
+
 };
 #endif
 
 #if CONFIG_IDF_DEMUXER
+CLASS(idf_demuxer_class, "iCE Draw File demuxer");
 AVInputFormat ff_idf_demuxer = {
-    "idf", /* name */
-    NULL_IF_CONFIG_SMALL("iCE Draw File"), /* long_name */
-    0, /* flags */
-    "idf", /* extensions */
-    0, /* codec_tag */
-    CLASS_IDF, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(BinDemuxContext), /* priv_data_size */
-    idf_probe, /* read_probe */
-    idf_read_header, /* read_header */
-    read_packet, /* read_packet */
+    "idf",
+    NULL_IF_CONFIG_SMALL("iCE Draw File"),
+    0, "idf",
+    0, &idf_demuxer_class,
+    0, 0, 0, sizeof(BinDemuxContext),
+    idf_probe,
+    idf_read_header,
+    read_packet,
+
 };
 #endif

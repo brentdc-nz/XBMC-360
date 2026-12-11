@@ -34,8 +34,7 @@ static int skeleton_header(AVFormatContext *s, int idx)
     uint64_t start_granule;
     int target_idx, start_time;
 
-    strcpy(st->codec->codec_name, "skeleton");
-    st->codec->codec_type = AVMEDIA_TYPE_DATA;
+    st->codecpar->codec_type = AVMEDIA_TYPE_DATA;
 
     if ((os->flags & OGG_FLAG_EOS) && os->psize == 0)
         return 1;
@@ -95,12 +94,9 @@ static int skeleton_header(AVFormatContext *s, int idx)
 }
 
 const struct ogg_codec ff_skeleton_codec = {
-    /* magic */ "fishead",
-    /* magicsize */ 8,
-    /* name */ 0,
-    /* header */ skeleton_header,
-    /* packet */ 0,
-    /* gptopts */ 0,
-    /* granule_is_start */ 0,
-    /* nb_header */ 0,
+    "fishead",
+    8,
+    0, skeleton_header,
+    0, 0, 0, 0,
+
 };

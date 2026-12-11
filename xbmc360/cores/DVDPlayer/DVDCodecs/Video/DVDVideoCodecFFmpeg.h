@@ -25,11 +25,20 @@ protected:
 	friend void my_release_buffer(struct AVCodecContext *, AVFrame *);
 
 	void GetVideoAspect(AVCodecContext* CodecContext, unsigned int& iWidth, unsigned int& iHeight);
+	void FreeConvertFrame();
 
 	AVFrame* m_pFrame;
 	AVCodecContext* m_pCodecContext;
 
-	AVPicture* m_pConvertFrame;
+	// YUV420P copy of a picture decoded in another pixel format, for swscale's output
+	AVFrame* m_pConvertFrame;
+
+	// A picture the decoder had ready, taken by the call before for the next one
+	AVFrame* m_pFrameNext;
+	bool m_hasFrameNext;
+
+	// FFmpeg 4: the decoder has returned AVERROR_EOF and gives no more until flushed
+	bool m_eof;
 
 	int m_iPictureWidth;
 	int m_iPictureHeight;

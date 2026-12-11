@@ -23,6 +23,8 @@
  * MPL2 subtitles format demuxer
  */
 
+#include "libavutil/intreadwrite.h"
+
 #include "avformat.h"
 #include "internal.h"
 #include "subtitles.h"
@@ -39,9 +41,12 @@ static int mpl2_probe(AVProbeData *p)
     const unsigned char *ptr = p->buf;
     const unsigned char *ptr_end = ptr + p->buf_size;
 
+    if (AV_RB24(ptr) == 0xefbbbf)
+        ptr += 3;
+
     for (i = 0; i < 2; i++) {
-        if (sscanf(ptr, "[%"PRId64"][%"PRId64"]%c", &start, &end, &c) != 3 &&
-            sscanf(ptr, "[%"PRId64"][]%c",          &start,       &c) != 2)
+        if (sscanf(ptr, "[%"SCNd64"][%"SCNd64"]%c", &start, &end, &c) != 3 &&
+            sscanf(ptr, "[%"SCNd64"][]%c",          &start,       &c) != 2)
             return 0;
         ptr += ff_subtitles_next_line(ptr);
         if (ptr >= ptr_end)
@@ -50,21 +55,24 @@ static int mpl2_probe(AVProbeData *p)
     return AVPROBE_SCORE_MAX;
 }
 
-static int read_ts(char **line, int64_t *pts_start, int *duration)
+static int read_ts(char **line, int64_t *pts_start, int64_t *duration)
 {
     char c;
     int len;
     int64_t end;
 
-    if (sscanf(*line, "[%"PRId64"][]%c%n",
+    if (sscanf(*line, "[%"SCNd64"][]%c%n",
                pts_start, &c, &len) >= 2) {
         *duration = -1;
         *line += len - 1;
         return 0;
     }
-    if (sscanf(*line, "[%"PRId64"][%"PRId64"]%c%n",
+    if (sscanf(*line, "[%"SCNd64"][%"SCNd64"]%c%n",
                pts_start, &end, &c, &len) >= 3) {
-        *duration = end - *pts_start;
+        if (end < *pts_start || end - (uint64_t)*pts_start > INT64_MAX) {
+            *duration = -1;
+        } else
+            *duration = end - *pts_start;
         *line += len - 1;
         return 0;
     }
@@ -80,16 +88,19 @@ static int mpl2_read_header(AVFormatContext *s)
     if (!st)
         return AVERROR(ENOMEM);
     avpriv_set_pts_info(st, 64, 1, 10);
-    st->codec->codec_type = AVMEDIA_TYPE_SUBTITLE;
-    st->codec->codec_id   = AV_CODEC_ID_MPL2;
+    st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
+    st->codecpar->codec_id   = AV_CODEC_ID_MPL2;
 
-    while (!url_feof(s->pb)) {
+    if (avio_rb24(s->pb) != 0xefbbbf)
+        avio_seek(s->pb, -3, SEEK_CUR);
+
+    while (!avio_feof(s->pb)) {
         char line[4096];
         char *p = line;
         const int64_t pos = avio_tell(s->pb);
         int len = ff_get_line(s->pb, line, sizeof(line));
         int64_t pts_start;
-        int duration;
+        int64_t duration;
 
         if (!len)
             break;
@@ -100,15 +111,17 @@ static int mpl2_read_header(AVFormatContext *s)
             AVPacket *sub;
 
             sub = ff_subtitles_queue_insert(&mpl2->q, p, strlen(p), 0);
-            if (!sub)
+            if (!sub) {
+                ff_subtitles_queue_clean(&mpl2->q);
                 return AVERROR(ENOMEM);
+            }
             sub->pos = pos;
             sub->pts = pts_start;
             sub->duration = duration;
         }
     }
 
-    ff_subtitles_queue_finalize(&mpl2->q);
+    ff_subtitles_queue_finalize(s, &mpl2->q);
     return res;
 }
 
@@ -134,22 +147,14 @@ static int mpl2_read_close(AVFormatContext *s)
 }
 
 AVInputFormat ff_mpl2_demuxer = {
-    "mpl2", /* name */
-    NULL_IF_CONFIG_SMALL("MPL2 subtitles"), /* long_name */
-    0, /* flags */
-    "txt,mpl2", /* extensions */
-    0, /* codec_tag */
-    0, /* priv_class */
-    0, /* next */
-    0, /* raw_codec_id */
-    sizeof(MPL2Context), /* priv_data_size */
-    mpl2_probe, /* read_probe */
-    mpl2_read_header, /* read_header */
-    mpl2_read_packet, /* read_packet */
-    mpl2_read_close, /* read_close */
-    0, /* read_seek */
-    0, /* read_timestamp */
-    0, /* read_play */
-    0, /* read_pause */
-    mpl2_read_seek, /* read_seek2 */
+    "mpl2",
+    NULL_IF_CONFIG_SMALL("MPL2 subtitles"),
+    0, "txt,mpl2",
+    0, 0, 0, 0, 0, sizeof(MPL2Context),
+    mpl2_probe,
+    mpl2_read_header,
+    mpl2_read_packet,
+    mpl2_read_close,
+    0, 0, 0, 0, mpl2_read_seek,
+
 };

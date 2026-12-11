@@ -1,6 +1,5 @@
 /*
- * Buffered file io for ffmpeg system - Xbox 360 SMB file protocol
- * Copyright (c) 2001 Fabrice Bellard
+ * Xbox 360 smb:// protocol: the files 360 Riffle opens for FFmpeg
  *
  * This file is part of FFmpeg.
  *
@@ -21,141 +20,116 @@
 
 /**
  * @file
- * Xbox 360 SMB file protocol handler
- * Adapted for FFmpeg 1.2 URLProtocol API
+ * smb:// for the streams DVDPlayer has FFmpeg open (CDVDInputStreamSMB):
+ * the app's CFile does the I/O, through xbmc360/filesystem/XBFS_Wrap. Sizes
+ * and offsets are 64-bit, for files of 2 GB and more.
  */
 
-#ifdef _XBOX
-
-#include "avformat.h"
+#include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
-#include <stdlib.h>
-#include "os_support.h"
+
+#include "avformat.h"
 #include "url.h"
 
-/*
- * Interface to SMB files on Xbox 360
- * These are the exports for SMB access provided by the XBMC application layer
- */
+/* 360 Riffle's XBFS_Wrap */
+int XBFS_open(const char *szFileName, int iMode);
+int XBFS_read(int fd, void *buffer, unsigned int uiSize);
+int XBFS_write(int fd, const void *buffer, unsigned int uiSize);
+int64_t XBFS_lseeki64(int fd, int64_t lPos, int iWhence);
+int64_t XBFS_filelengthi64(int fd);
+int XBFS_stat(const char *path, struct _stat *buffer);
+int XBFS_close(int fd);
 
-extern int XBFS_open(const char* szFileName, int iMode);
-extern int XBFS_read(int fd, void* buffer, unsigned int uiSize);
-extern int XBFS_write(int fd, const void* buffer, unsigned int uiSize);
-extern long XBFS_lseek(int fd, long lPos, int iWhence);
-extern int XBFS_fstat(int fd, struct stat* buffer);
-extern int XBFS_stat(const char *path, struct _stat *buffer);
-extern int XBFS_close(int fd);
-extern int XBFS_fclose(FILE * stream);
-
-/* SMB file protocol callbacks */
-
-static int file_read(URLContext *h, unsigned char *buf, int size)
-{
-    int fd = (intptr_t) h->priv_data;
-    return XBFS_read(fd, buf, size);
-}
-
-static int file_write(URLContext *h, const unsigned char *buf, int size)
-{
-    int fd = (intptr_t) h->priv_data;
-    return XBFS_write(fd, buf, size);
-}
-
-static int file_get_handle(URLContext *h)
-{
-    return (intptr_t) h->priv_data;
-}
-
-static int file_check(URLContext *h, int mask)
-{
-    struct stat st;
-    int ret = stat(h->filename, &st);
-
-    if (ret < 0)
-        return AVERROR(errno);
-
-    return ret;
-}
-
-#if CONFIG_SMBFILE_PROTOCOL
-
-static int file_open(URLContext *h, const char *filename, int flags)
-{
-    int access;
+typedef struct SMBFileContext {
     int fd;
+} SMBFileContext;
 
-    if (flags & AVIO_FLAG_READ_WRITE)
-        access = O_CREAT | O_TRUNC | O_RDWR;
+static int smbfile_open(URLContext *h, const char *filename, int flags)
+{
+    SMBFileContext *c = h->priv_data;
+    int access;
+
+    if ((flags & AVIO_FLAG_WRITE) && (flags & AVIO_FLAG_READ))
+        access = O_CREAT | O_RDWR;
     else if (flags & AVIO_FLAG_WRITE)
-        access = O_CREAT | O_TRUNC | O_WRONLY;
+        access = O_CREAT | O_WRONLY | O_TRUNC;
     else
         access = O_RDONLY;
 
-#ifdef O_BINARY
-    access |= O_BINARY;
-#endif
-
-    fd = XBFS_open(filename, access);
-
-    if (fd == -1)
-        return AVERROR(errno);
-
-    h->priv_data = (void *) (intptr_t) fd;
-
+    c->fd = XBFS_open(filename, access | O_BINARY);
+    if (c->fd < 0)
+        return AVERROR(ENOENT);
     return 0;
 }
 
-/* XXX: use llseek */
-static int64_t file_seek(URLContext *h, int64_t pos, int whence)
+static int smbfile_read(URLContext *h, unsigned char *buf, int size)
 {
-    int fd = (intptr_t) h->priv_data;
+    SMBFileContext *c = h->priv_data;
+    int ret = XBFS_read(c->fd, buf, size);
+
+    if (ret == 0)
+        return AVERROR_EOF;
+    return ret < 0 ? AVERROR(EIO) : ret;
+}
+
+static int smbfile_write(URLContext *h, const unsigned char *buf, int size)
+{
+    SMBFileContext *c = h->priv_data;
+    int ret = XBFS_write(c->fd, buf, size);
+
+    return ret < 0 ? AVERROR(EIO) : ret;
+}
+
+static int64_t smbfile_seek(URLContext *h, int64_t pos, int whence)
+{
+    SMBFileContext *c = h->priv_data;
+    int64_t ret;
 
     if (whence == AVSEEK_SIZE)
-    {
-        struct stat st;
-        int ret = XBFS_fstat(fd, &st);
-        return ret < 0 ? AVERROR(errno) : st.st_size;
-    }
-
-    return XBFS_lseek(fd, pos, whence);
+        ret = XBFS_filelengthi64(c->fd);
+    else
+        ret = XBFS_lseeki64(c->fd, pos, whence);
+    return ret < 0 ? AVERROR(EIO) : ret;
 }
 
-static int file_close(URLContext *h)
+static int smbfile_close(URLContext *h)
 {
-    int fd = (intptr_t) h->priv_data;
-    return XBFS_close(fd);
+    SMBFileContext *c = h->priv_data;
+
+    return XBFS_close(c->fd);
 }
 
-/*
- * FFmpeg 1.2 URLProtocol struct has the following fields:
- *   name, url_open, url_open2, url_read, url_write, url_seek, url_close,
- *   next, url_read_pause, url_read_seek, url_get_file_handle,
- *   url_get_multi_file_handle, url_shutdown, priv_data_size,
- *   priv_data_class, flags, url_check
- *
- * We use MSC_STRUCTS positional initialization for MSVC compatibility.
- */
-URLProtocol ff_smbfile_protocol = {
-    "smb", /* name */
-    file_open, /* url_open */
-    0, /* url_open2 */
-    file_read, /* url_read */
-    file_write, /* url_write */
-    file_seek, /* url_seek */
-    file_close, /* url_close */
-    0, /* next */
-    0, /* url_read_pause */
-    0, /* url_read_seek */
-    file_get_handle, /* url_get_file_handle */
-    0, /* url_get_multi_file_handle */
-    0, /* url_shutdown */
-    0, /* priv_data_size */
-    0, /* priv_data_class */
-    0, /* flags */
-    file_check, /* url_check */
+static int smbfile_get_handle(URLContext *h)
+{
+    SMBFileContext *c = h->priv_data;
+
+    return c->fd;
+}
+
+static int smbfile_check(URLContext *h, int mask)
+{
+    struct _stat st;
+    int ret;
+
+    if (XBFS_stat(h->filename, &st) < 0)
+        return AVERROR(ENOENT);
+    /* what the app can open, it can read */
+    ret = mask & AVIO_FLAG_READ;
+    ret |= st.st_mode & _S_IWRITE ? mask & AVIO_FLAG_WRITE : 0;
+    return ret;
+}
+
+const URLProtocol ff_smbfile_protocol = {
+    "smb",
+    smbfile_open,
+    0, 0, 0, smbfile_read,
+    smbfile_write,
+    smbfile_seek,
+    smbfile_close,
+    0, 0, smbfile_get_handle,
+    0, 0, 0, sizeof(SMBFileContext),
+    0, 0, smbfile_check,
+    0, 0, 0, 0, 0, "smb",
+
 };
-
-#endif /* CONFIG_SMBFILE_PROTOCOL */
-
-#endif /* _XBOX */

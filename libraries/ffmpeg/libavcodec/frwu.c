@@ -38,10 +38,6 @@ static av_cold int decode_init(AVCodecContext *avctx)
     }
     avctx->pix_fmt = AV_PIX_FMT_UYVY422;
 
-    avctx->coded_frame = avcodec_alloc_frame();
-    if (!avctx->coded_frame)
-        return AVERROR(ENOMEM);
-
     return 0;
 }
 
@@ -50,12 +46,9 @@ static int decode_frame(AVCodecContext *avctx, void *data, int *got_frame,
 {
     FRWUContext *s = avctx->priv_data;
     int field, ret;
-    AVFrame *pic = avctx->coded_frame;
+    AVFrame *pic = data;
     const uint8_t *buf = avpkt->data;
     const uint8_t *buf_end = buf + avpkt->size;
-
-    if (pic->data[0])
-        avctx->release_buffer(avctx, pic);
 
     if (avpkt->size < avctx->width * 2 * avctx->height + 4 + 2*8) {
         av_log(avctx, AV_LOG_ERROR, "Packet is too small.\n");
@@ -66,11 +59,8 @@ static int decode_frame(AVCodecContext *avctx, void *data, int *got_frame,
         return AVERROR_INVALIDDATA;
     }
 
-    pic->reference = 0;
-    if ((ret = ff_get_buffer(avctx, pic)) < 0) {
-        av_log(avctx, AV_LOG_ERROR, "get_buffer() failed\n");
+    if ((ret = ff_get_buffer(avctx, pic, 0)) < 0)
         return ret;
-    }
 
     pic->pict_type = AV_PICTURE_TYPE_I;
     pic->key_frame = 1;
@@ -108,57 +98,33 @@ static int decode_frame(AVCodecContext *avctx, void *data, int *got_frame,
     }
 
     *got_frame = 1;
-    *(AVFrame*)data = *pic;
 
     return avpkt->size;
 }
 
-static av_cold int decode_close(AVCodecContext *avctx)
-{
-    AVFrame *pic = avctx->coded_frame;
-    if (pic->data[0])
-        avctx->release_buffer(avctx, pic);
-    av_freep(&avctx->coded_frame);
-
-    return 0;
-}
-
 static const AVOption frwu_options[] = {
-    {"change_field_order", "Change field order", offsetof(FRWUContext, change_field_order), FF_OPT_TYPE_INT,
+    {"change_field_order", "Change field order", offsetof(FRWUContext, change_field_order), AV_OPT_TYPE_BOOL,
      {0}, 0, 1, AV_OPT_FLAG_DECODING_PARAM | AV_OPT_FLAG_VIDEO_PARAM},
     {NULL}
 };
 
 static const AVClass frwu_class = {
-        "frwu Decoder", /* class_name */
-        av_default_item_name, /* item_name */
-        frwu_options, /* option */
-        LIBAVUTIL_VERSION_INT, /* version */
-    };
+    "frwu Decoder",
+    av_default_item_name,
+    frwu_options,
+    LIBAVUTIL_VERSION_INT,
+
+};
 
 AVCodec ff_frwu_decoder = {
-        "frwu", /* name */
-        NULL_IF_CONFIG_SMALL("Forward Uncompressed"), /* long_name */
-        AVMEDIA_TYPE_VIDEO, /* type */
-        AV_CODEC_ID_FRWU, /* id */
-        CODEC_CAP_DR1, /* capabilities */
-        0, /* supported_framerates */
-        0, /* pix_fmts */
-        0, /* supported_samplerates */
-        0, /* sample_fmts */
-        0, /* channel_layouts */
-        0, /* max_lowres */
-        &frwu_class, /* priv_class */
-        0, /* profiles */
-        sizeof(FRWUContext), /* priv_data_size */
-        0, /* next */
-        0, /* init_thread_copy */
-        0, /* update_thread_context */
-        0, /* defaults */
-        0, /* init_static_data */
-        decode_init, /* init */
-        0, /* encode_sub */
-        0, /* encode2 */
-        decode_frame, /* decode */
-        decode_close, /* close */
-    };
+    "frwu",
+    NULL_IF_CONFIG_SMALL("Forward Uncompressed"),
+    AVMEDIA_TYPE_VIDEO,
+    AV_CODEC_ID_FRWU,
+    AV_CODEC_CAP_DR1,
+    0, 0, 0, 0, 0, 0, &frwu_class,
+    0, 0, sizeof(FRWUContext),
+    0, 0, 0, 0, 0, decode_init,
+    0, 0, decode_frame,
+
+};

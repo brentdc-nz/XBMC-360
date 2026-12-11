@@ -23,6 +23,8 @@
  * audio channel layout utility functions
  */
 
+#include <stdint.h>
+
 #include "avstring.h"
 #include "avutil.h"
 #include "channel_layout.h"
@@ -53,24 +55,14 @@ static const struct channel_name channel_names[] = {
     { "TBL",       "top back left"         },
     { "TBC",       "top back center"       },
     { "TBR",       "top back right"        },
-    { NULL, NULL }, /* [18] */
-    { NULL, NULL }, /* [19] */
-    { NULL, NULL }, /* [20] */
-    { NULL, NULL }, /* [21] */
-    { NULL, NULL }, /* [22] */
-    { NULL, NULL }, /* [23] */
-    { NULL, NULL }, /* [24] */
-    { NULL, NULL }, /* [25] */
-    { NULL, NULL }, /* [26] */
-    { NULL, NULL }, /* [27] */
-    { NULL, NULL }, /* [28] */
-    { "DL",        "downmix left"          },
+    { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { "DL",        "downmix left"          },
     { "DR",        "downmix right"         },
     { "WL",        "wide left"             },
     { "WR",        "wide right"            },
     { "SDL",       "surround direct left"  },
     { "SDR",       "surround direct right" },
     { "LFE2",      "low frequency 2"       },
+
 };
 
 static const char *get_channel_name(int channel_id)
@@ -103,7 +95,7 @@ static const struct {
     { "6.0(front)",  6,  AV_CH_LAYOUT_6POINT0_FRONT },
     { "hexagonal",   6,  AV_CH_LAYOUT_HEXAGONAL },
     { "6.1",         7,  AV_CH_LAYOUT_6POINT1 },
-    { "6.1",         7,  AV_CH_LAYOUT_6POINT1_BACK },
+    { "6.1(back)",   7,  AV_CH_LAYOUT_6POINT1_BACK },
     { "6.1(front)",  7,  AV_CH_LAYOUT_6POINT1_FRONT },
     { "7.0",         7,  AV_CH_LAYOUT_7POINT0 },
     { "7.0(front)",  7,  AV_CH_LAYOUT_7POINT0_FRONT },
@@ -111,6 +103,7 @@ static const struct {
     { "7.1(wide)",   8,  AV_CH_LAYOUT_7POINT1_WIDE_BACK },
     { "7.1(wide-side)",   8,  AV_CH_LAYOUT_7POINT1_WIDE },
     { "octagonal",   8,  AV_CH_LAYOUT_OCTAGONAL },
+    { "hexadecagonal", 16, AV_CH_LAYOUT_HEXADECAGONAL },
     { "downmix",     2,  AV_CH_LAYOUT_STEREO_DOWNMIX, },
 };
 
@@ -130,12 +123,16 @@ static uint64_t get_channel_layout_single(const char *name, int name_len)
             strlen(channel_names[i].name) == name_len &&
             !memcmp(channel_names[i].name, name, name_len))
             return (int64_t)1 << i;
+
+    errno = 0;
     i = strtol(name, &end, 10);
-    if (end - name == name_len ||
-        (end + 1 - name == name_len && *end  == 'c'))
+
+    if (!errno && (end + 1 - name == name_len && *end  == 'c'))
         return av_get_default_channel_layout(i);
+
+    errno = 0;
     layout = strtoll(name, &end, 0);
-    if (end - name == name_len)
+    if (!errno && end - name == name_len)
         return FFMAX(layout, 0);
     return 0;
 }
@@ -154,6 +151,28 @@ uint64_t av_get_channel_layout(const char *name)
         layout |= layout_single;
     }
     return layout;
+}
+
+int av_get_extended_channel_layout(const char *name, uint64_t* channel_layout, int* nb_channels)
+{
+    int nb = 0;
+    char *end;
+    uint64_t layout = av_get_channel_layout(name);
+
+    if (layout) {
+        *channel_layout = layout;
+        *nb_channels = av_get_channel_layout_nb_channels(layout);
+        return 0;
+    }
+
+    nb = strtol(name, &end, 10);
+    if (!errno && *end  == 'C' && *(end + 1) == '\0' && nb > 0 && nb < 64) {
+        *channel_layout = 0;
+        *nb_channels = nb;
+        return 0;
+    }
+
+    return AVERROR(EINVAL);
 }
 
 void av_bprint_channel_layout(struct AVBPrint *bp,

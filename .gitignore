@@ -1,0 +1,40 @@
+# Build output: MSBuild writes objects, logs and libraries next to each project
+Release/
+Debug/
+Xbox 360/
+*.log
+*.tlog
+
+# Visual Studio per-user settings and caches
+*.suo
+*.sdf
+*.opensdf
+*.ncb
+*.aps
+ipch/
+.vs/
+
+# Editor and local tool settings
+.vscode/
+.claude/settings.local.json
+
+# Python bytecode
+*.pyc
+*.pyo
+
+# Patch and merge leftovers
+*.orig
+*.rej
+*.bak
+
+# Operating system files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Build.bat: the commit each library was last built from here
+.build-Debug
+.build-Release
+
+# Replies saved by tools/unified-remote-probe
+tools/unified-remote-probe/out/

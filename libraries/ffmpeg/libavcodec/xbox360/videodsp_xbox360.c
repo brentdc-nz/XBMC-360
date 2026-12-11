@@ -1,9 +1,8 @@
 /*
- * Xbox 360 VMX VideoDSP functions for FFmpeg 1.2
+ * Xbox 360 VideoDSP functions: prefetch with dcbt
  *
- * In FFmpeg 1.2, the prefetch function moved from DSPContext
- * into a new VideoDSPContext. This file provides the Xbox 360
- * implementation.
+ * From the FFmpeg 1.2 Xbox 360 port, for 4.0's VideoDSPContext (the
+ * stride a ptrdiff_t).
  *
  * This file is part of FFmpeg.
  *
@@ -22,11 +21,13 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#include "config.h"
-#include "libavcodec/videodsp.h"
 #include <xtl.h>
 
-static void prefetch_ppc(void *mem, int stride, int h)
+#include "config.h"
+#include "libavutil/attributes.h"
+#include "libavcodec/videodsp.h"
+
+static void prefetch_xbox360(uint8_t *mem, ptrdiff_t stride, int h)
 {
     register const uint8_t *p = mem;
     do {
@@ -35,7 +36,7 @@ static void prefetch_ppc(void *mem, int stride, int h)
     } while (--h);
 }
 
-av_cold void ff_videodsp_init_ppc(VideoDSPContext *ctx, int bpc)
+av_cold void ff_videodsp_init_xbox360(VideoDSPContext *ctx, int bpc)
 {
-    ctx->prefetch = prefetch_ppc;
+    ctx->prefetch = prefetch_xbox360;
 }

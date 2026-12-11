@@ -1,5 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- FFmpeg 4.0.6 converted to C89 for the XDK compiler (see ..\..\README.xbox360.md) -->
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Xbox 360">
       <Configuration>Debug</Configuration>
@@ -39,270 +40,189 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'" Label="PropertySheets">
+  <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <_ProjectFileVersion>10.0.30319.1</_ProjectFileVersion>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">$(Platform)\$(Configuration)\</IntDir>
-    <OutputFile Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">$(IntDir)$(ProjectName).lib</OutputFile>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">$(Platform)\$(Configuration)\</IntDir>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">$(Platform)\$(Configuration)\</IntDir>
-    <OutputFile Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">$(IntDir)$(ProjectName).lib</OutputFile>
+    <OutDir>$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(Platform)\$(Configuration)\</IntDir>
+    <OutputFile>$(IntDir)$(ProjectName).lib</OutputFile>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
-      <AdditionalIncludeDirectories>..\..\;..\external\include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;DEBUG;_XBOX;HAVE_AV_CONFIG_H</PreprocessorDefinitions>
-      <MinimalRebuild>true</MinimalRebuild>
-      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <WarningLevel>Level3</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <CompileAs>CompileAsC</CompileAs>
-      <DisableSpecificWarnings>4305</DisableSpecificWarnings>
-      <ForcedIncludeFiles>config.h</ForcedIncludeFiles>
-      <InlineAssemblyOptimization>true</InlineAssemblyOptimization>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">
-    <ClCompile>
-      <Optimization>MaxSpeed</Optimization>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>..\..\;..\external\include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;_XBOX;LTCG</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..;..\..\compat\atomics\win32;..\external\include;..\external\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_DEBUG;DEBUG;_XBOX;HAVE_AV_CONFIG_H;inline=__inline;PTW32_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4305</DisableSpecificWarnings>
-      <ForcedIncludeFiles>config.h</ForcedIncludeFiles>
+      <DisableSpecificWarnings>4018;4101;4146;4244;4305;4554;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>xbox360-compat.h</ForcedIncludeFiles>
       <CompileAs>CompileAsC</CompileAs>
-      <TrapIntegerDividesOptimization>true</TrapIntegerDividesOptimization>
-      <PreschedulingOptimization>true</PreschedulingOptimization>
-      <InlineAssemblyOptimization>true</InlineAssemblyOptimization>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>..\..\;..\external\include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;_XBOX;HAVE_AV_CONFIG_H</PreprocessorDefinitions>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <AdditionalIncludeDirectories>..\..;..\..\compat\atomics\win32;..\external\include;..\external\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;_XBOX;HAVE_AV_CONFIG_H;inline=__inline;PTW32_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4305</DisableSpecificWarnings>
-      <ForcedIncludeFiles>config.h</ForcedIncludeFiles>
+      <DisableSpecificWarnings>4018;4101;4146;4244;4305;4554;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>xbox360-compat.h</ForcedIncludeFiles>
+      <CompileAs>CompileAsC</CompileAs>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <TrapIntegerDividesOptimization>true</TrapIntegerDividesOptimization>
       <PreschedulingOptimization>true</PreschedulingOptimization>
-      <InlineAssemblyOptimization>true</InlineAssemblyOptimization>
-      <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
   </ItemDefinitionGroup>
-  <!-- Core infrastructure -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release_LTCG|Xbox 360'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <AdditionalIncludeDirectories>..\..;..\..\compat\atomics\win32;..\external\include;..\external\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;LTCG;_XBOX;HAVE_AV_CONFIG_H;inline=__inline;PTW32_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <StringPooling>true</StringPooling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <DisableSpecificWarnings>4018;4101;4146;4244;4305;4554;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>xbox360-compat.h</ForcedIncludeFiles>
+      <CompileAs>CompileAsC</CompileAs>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TrapIntegerDividesOptimization>true</TrapIntegerDividesOptimization>
+      <PreschedulingOptimization>true</PreschedulingOptimization>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\libavformat\3dostr.c" />
+    <ClCompile Include="..\..\libavformat\4xm.c" />
+    <ClCompile Include="..\..\libavformat\aacdec.c" />
+    <ClCompile Include="..\..\libavformat\aadec.c" />
+    <ClCompile Include="..\..\libavformat\ac3dec.c" />
+    <ClCompile Include="..\..\libavformat\acm.c" />
+    <ClCompile Include="..\..\libavformat\act.c" />
+    <ClCompile Include="..\..\libavformat\adp.c" />
+    <ClCompile Include="..\..\libavformat\ads.c" />
+    <ClCompile Include="..\..\libavformat\adxdec.c" />
+    <ClCompile Include="..\..\libavformat\aea.c" />
+    <ClCompile Include="..\..\libavformat\afc.c" />
+    <ClCompile Include="..\..\libavformat\aiffdec.c" />
+    <ClCompile Include="..\..\libavformat\aixdec.c" />
     <ClCompile Include="..\..\libavformat\allformats.c" />
+    <ClCompile Include="..\..\libavformat\amr.c" />
+    <ClCompile Include="..\..\libavformat\anm.c" />
+    <ClCompile Include="..\..\libavformat\apc.c" />
+    <ClCompile Include="..\..\libavformat\ape.c" />
+    <ClCompile Include="..\..\libavformat\apetag.c" />
+    <ClCompile Include="..\..\libavformat\apngdec.c" />
+    <ClCompile Include="..\..\libavformat\aptxdec.c" />
+    <ClCompile Include="..\..\libavformat\aqtitledec.c" />
+    <ClCompile Include="..\..\libavformat\asf.c" />
+    <ClCompile Include="..\..\libavformat\asfcrypt.c" />
+    <ClCompile Include="..\..\libavformat\asfdec_f.c" />
+    <ClCompile Include="..\..\libavformat\asfdec_o.c" />
+    <ClCompile Include="..\..\libavformat\assdec.c" />
+    <ClCompile Include="..\..\libavformat\ast.c" />
+    <ClCompile Include="..\..\libavformat\astdec.c" />
+    <ClCompile Include="..\..\libavformat\au.c" />
+    <ClCompile Include="..\..\libavformat\avidec.c" />
     <ClCompile Include="..\..\libavformat\avio.c" />
     <ClCompile Include="..\..\libavformat\aviobuf.c" />
     <ClCompile Include="..\..\libavformat\avlanguage.c" />
-    <ClCompile Include="..\..\libavformat\cutils.c" />
-    <ClCompile Include="..\..\libavformat\id3v1.c" />
-    <ClCompile Include="..\..\libavformat\id3v2.c" />
-    <ClCompile Include="..\..\libavformat\isom.c" />
-    <ClCompile Include="..\..\libavformat\log2_tab.c" />
-    <ClCompile Include="..\..\libavformat\metadata.c" />
-    <ClCompile Include="..\..\libavformat\mux.c" />
-    <ClCompile Include="..\..\libavformat\options.c" />
-    <ClCompile Include="..\..\libavformat\os_support.c" />
-    <ClCompile Include="..\..\libavformat\rawdec.c" />
-    <ClCompile Include="..\..\libavformat\riff.c" />
-    <ClCompile Include="..\..\libavformat\seek.c" />
-    <ClCompile Include="..\..\libavformat\subtitles.c" />
-    <ClCompile Include="..\..\libavformat\utils.c" />
-    <ClCompile Include="..\..\libavformat\vorbiscomment.c" />
-    <!-- Xbox 360 SMB protocol -->
-    <ClCompile Include="..\..\libavformat\xb_smb_file.c" />
-    <ClCompile Include="..\..\libavformat\file.c" />
-    <!-- Container demuxers -->
-    <ClCompile Include="..\..\libavformat\4xm.c" />
-    <ClCompile Include="..\..\libavformat\aacdec.c" />
-    <ClCompile Include="..\..\libavformat\ac3dec.c" />
-    <ClCompile Include="..\..\libavformat\aiffdec.c" />
-    <ClCompile Include="..\..\libavformat\amr.c" />
-    <ClCompile Include="..\..\libavformat\apetag.c" />
-    <ClCompile Include="..\..\libavformat\ape.c" />
-    <ClCompile Include="..\..\libavformat\asf.c" />
-    <ClCompile Include="..\..\libavformat\asfcrypt.c" />
-    <ClCompile Include="..\..\libavformat\asfdec.c" />
-    <ClCompile Include="..\..\libavformat\assdec.c" />
-    <ClCompile Include="..\..\libavformat\au.c" />
-    <ClCompile Include="..\..\libavformat\avc.c" />
-    <ClCompile Include="..\..\libavformat\avidec.c" />
-    <ClCompile Include="..\..\libavformat\bink.c" />
-    <ClCompile Include="..\..\libavformat\bmv.c" />
-    <ClCompile Include="..\..\libavformat\caf.c" />
-    <ClCompile Include="..\..\libavformat\cafdec.c" />
-    <ClCompile Include="..\..\libavformat\cdg.c" />
-    <ClCompile Include="..\..\libavformat\cdxl.c" />
-    <ClCompile Include="..\..\libavformat\concatdec.c" />
-    <ClCompile Include="..\..\libavformat\daud.c" />
-    <ClCompile Include="..\..\libavformat\dsicin.c" />
-    <ClCompile Include="..\..\libavformat\dtsdec.c" />
-    <ClCompile Include="..\..\libavformat\dv.c" />
-    <ClCompile Include="..\..\libavformat\dxa.c" />
-    <ClCompile Include="..\..\libavformat\electronicarts.c" />
-    <ClCompile Include="..\..\libavformat\flacdec.c" />
-    <ClCompile Include="..\..\libavformat\flacenc_header.c" />
-    <ClCompile Include="..\..\libavformat\flic.c" />
-    <ClCompile Include="..\..\libavformat\flvdec.c" />
-    <ClCompile Include="..\..\libavformat\gifdec.c" />
-    <ClCompile Include="..\..\libavformat\gsmdec.c" />
-    <ClCompile Include="..\..\libavformat\gxf.c" />
-    <ClCompile Include="..\..\libavformat\idcin.c" />
-    <ClCompile Include="..\..\libavformat\idroqdec.c" />
-    <ClCompile Include="..\..\libavformat\iff.c" />
-    <ClCompile Include="..\..\libavformat\img2.c" />
-    <ClCompile Include="..\..\libavformat\img2dec.c" />
-    <ClCompile Include="..\..\libavformat\ipmovie.c" />
-    <ClCompile Include="..\..\libavformat\lxfdec.c" />
-    <ClCompile Include="..\..\libavformat\m4vdec.c" />
-    <ClCompile Include="..\..\libavformat\matroska.c" />
-    <ClCompile Include="..\..\libavformat\matroskadec.c" />
-    <ClCompile Include="..\..\libavformat\mm.c" />
-    <ClCompile Include="..\..\libavformat\mmf.c" />
-    <ClCompile Include="..\..\libavformat\mov.c" />
-    <ClCompile Include="..\..\libavformat\mov_chan.c" />
-    <ClCompile Include="..\..\libavformat\mp3dec.c" />
-    <ClCompile Include="..\..\libavformat\mpc.c" />
-    <ClCompile Include="..\..\libavformat\mpc8.c" />
-    <ClCompile Include="..\..\libavformat\mpeg.c" />
-    <ClCompile Include="..\..\libavformat\mpegts.c" />
-    <ClCompile Include="..\..\libavformat\mpegvideodec.c" />
-    <ClCompile Include="..\..\libavformat\mvdec.c" />
-    <ClCompile Include="..\..\libavformat\mvi.c" />
-    <ClCompile Include="..\..\libavformat\mxf.c" />
-    <ClCompile Include="..\..\libavformat\mxfdec.c" />
-    <ClCompile Include="..\..\libavformat\nsvdec.c" />
-    <ClCompile Include="..\..\libavformat\nut.c" />
-    <ClCompile Include="..\..\libavformat\nutdec.c" />
-    <ClCompile Include="..\..\libavformat\nuv.c" />
-    <ClCompile Include="..\..\libavformat\oggdec.c" />
-    <ClCompile Include="..\..\libavformat\oggparsecelt.c" />
-    <ClCompile Include="..\..\libavformat\oggparsedirac.c" />
-    <ClCompile Include="..\..\libavformat\oggparseflac.c" />
-    <ClCompile Include="..\..\libavformat\oggparseogm.c" />
-    <ClCompile Include="..\..\libavformat\oggparsespeex.c" />
-    <ClCompile Include="..\..\libavformat\oggparsetheora.c" />
-    <ClCompile Include="..\..\libavformat\oggparseopus.c" />
-    <ClCompile Include="..\..\libavformat\oggparseskeleton.c" />
-    <ClCompile Include="..\..\libavformat\oggparsevorbis.c" />
-    <ClCompile Include="..\..\libavformat\oma.c" />
-    <ClCompile Include="..\..\libavformat\omadec.c" />
-    <ClCompile Include="..\..\libavformat\pcm.c" />
-    <ClCompile Include="..\..\libavformat\pcmdec.c" />
-    <ClCompile Include="..\..\libavformat\pva.c" />
-    <ClCompile Include="..\..\libavformat\r3d.c" />
-    <ClCompile Include="..\..\libavformat\rawvideodec.c" />
-    <ClCompile Include="..\..\libavformat\rl2.c" />
-    <ClCompile Include="..\..\libavformat\rm.c" />
-    <ClCompile Include="..\..\libavformat\rmdec.c" />
-    <ClCompile Include="..\..\libavformat\rmsipr.c" />
-    <ClCompile Include="..\..\libavformat\rpl.c" />
-    <ClCompile Include="..\..\libavformat\segafilm.c" />
-    <ClCompile Include="..\..\libavformat\sierravmd.c" />
-    <ClCompile Include="..\..\libavformat\siff.c" />
-    <ClCompile Include="..\..\libavformat\smacker.c" />
-    <ClCompile Include="..\..\libavformat\smjpeg.c" />
-    <ClCompile Include="..\..\libavformat\smjpegdec.c" />
-    <ClCompile Include="..\..\libavformat\sol.c" />
-    <ClCompile Include="..\..\libavformat\soxdec.c" />
-    <ClCompile Include="..\..\libavformat\spdif.c" />
-    <ClCompile Include="..\..\libavformat\spdifdec.c" />
-    <ClCompile Include="..\..\libavformat\srtdec.c" />
-    <ClCompile Include="..\..\libavformat\swf.c" />
-    <ClCompile Include="..\..\libavformat\swfdec.c" />
-    <ClCompile Include="..\..\libavformat\takdec.c" />
-    <ClCompile Include="..\..\libavformat\thp.c" />
-    <ClCompile Include="..\..\libavformat\tta.c" />
-    <ClCompile Include="..\..\libavformat\tty.c" />
-    <ClCompile Include="..\..\libavformat\txd.c" />
-    <ClCompile Include="..\..\libavformat\vc1test.c" />
-    <ClCompile Include="..\..\libavformat\vivo.c" />
-    <ClCompile Include="..\..\libavformat\voc.c" />
-    <ClCompile Include="..\..\libavformat\vocdec.c" />
-    <ClCompile Include="..\..\libavformat\vqf.c" />
-    <ClCompile Include="..\..\libavformat\w64.c" />
-    <ClCompile Include="..\..\libavformat\wavdec.c" />
-    <ClCompile Include="..\..\libavformat\wc3movie.c" />
-    <ClCompile Include="..\..\libavformat\westwood_aud.c" />
-    <ClCompile Include="..\..\libavformat\westwood_vqa.c" />
-    <ClCompile Include="..\..\libavformat\wtv.c" />
-    <ClCompile Include="..\..\libavformat\wtvdec.c" />
-    <ClCompile Include="..\..\libavformat\wv.c" />
-    <ClCompile Include="..\..\libavformat\xa.c" />
-    <ClCompile Include="..\..\libavformat\xmv.c" />
-    <ClCompile Include="..\..\libavformat\xwma.c" />
-    <ClCompile Include="..\..\libavformat\yop.c" />
-    <ClCompile Include="..\..\libavformat\yuv4mpeg.c" />
-    <!-- Newly enabled demuxers -->
-    <ClCompile Include="..\..\libavformat\act.c" />
-    <ClCompile Include="..\..\libavformat\aea.c" />
-    <ClCompile Include="..\..\libavformat\afc.c" />
-    <ClCompile Include="..\..\libavformat\anm.c" />
-    <ClCompile Include="..\..\libavformat\apc.c" />
-    <ClCompile Include="..\..\libavformat\aqtitledec.c" />
-    <ClCompile Include="..\..\libavformat\ast.c" />
-    <ClCompile Include="..\..\libavformat\astdec.c" />
     <ClCompile Include="..\..\libavformat\avr.c" />
     <ClCompile Include="..\..\libavformat\avs.c" />
     <ClCompile Include="..\..\libavformat\bethsoftvid.c" />
     <ClCompile Include="..\..\libavformat\bfi.c" />
+    <ClCompile Include="..\..\libavformat\bink.c" />
     <ClCompile Include="..\..\libavformat\bintext.c" />
     <ClCompile Include="..\..\libavformat\bit.c" />
+    <ClCompile Include="..\..\libavformat\bmv.c" />
+    <ClCompile Include="..\..\libavformat\boadec.c" />
     <ClCompile Include="..\..\libavformat\brstm.c" />
     <ClCompile Include="..\..\libavformat\c93.c" />
+    <ClCompile Include="..\..\libavformat\caf.c" />
+    <ClCompile Include="..\..\libavformat\cafdec.c" />
     <ClCompile Include="..\..\libavformat\cavsvideodec.c" />
+    <ClCompile Include="..\..\libavformat\cdg.c" />
+    <ClCompile Include="..\..\libavformat\cdxl.c" />
+    <ClCompile Include="..\..\libavformat\concatdec.c" />
+    <ClCompile Include="..\..\libavformat\cutils.c" />
+    <ClCompile Include="..\..\libavformat\dauddec.c" />
+    <ClCompile Include="..\..\libavformat\dcstr.c" />
     <ClCompile Include="..\..\libavformat\dfa.c" />
     <ClCompile Include="..\..\libavformat\diracdec.c" />
     <ClCompile Include="..\..\libavformat\dnxhddec.c" />
+    <ClCompile Include="..\..\libavformat\dsfdec.c" />
+    <ClCompile Include="..\..\libavformat\dsicin.c" />
+    <ClCompile Include="..\..\libavformat\dtsdec.c" />
     <ClCompile Include="..\..\libavformat\dtshddec.c" />
+    <ClCompile Include="..\..\libavformat\dump.c" />
+    <ClCompile Include="..\..\libavformat\dv.c" />
+    <ClCompile Include="..\..\libavformat\dvbsub.c" />
+    <ClCompile Include="..\..\libavformat\dxa.c" />
     <ClCompile Include="..\..\libavformat\eacdata.c" />
+    <ClCompile Include="..\..\libavformat\electronicarts.c" />
     <ClCompile Include="..\..\libavformat\epafdec.c" />
-    <ClCompile Include="..\..\libavformat\ffmdec.c" />
-    <ClCompile Include="..\..\libavformat\ffmetadec.c" />
+    <ClCompile Include="..\..\libavformat\file.c" />
     <ClCompile Include="..\..\libavformat\filmstripdec.c" />
+    <ClCompile Include="..\..\libavformat\fitsdec.c" />
+    <ClCompile Include="..\..\libavformat\flac_picture.c" />
+    <ClCompile Include="..\..\libavformat\flacdec.c" />
+    <ClCompile Include="..\..\libavformat\flic.c" />
+    <ClCompile Include="..\..\libavformat\flvdec.c" />
+    <ClCompile Include="..\..\libavformat\format.c" />
     <ClCompile Include="..\..\libavformat\frmdec.c" />
+    <ClCompile Include="..\..\libavformat\fsb.c" />
     <ClCompile Include="..\..\libavformat\g722.c" />
     <ClCompile Include="..\..\libavformat\g723_1.c" />
     <ClCompile Include="..\..\libavformat\g729dec.c" />
+    <ClCompile Include="..\..\libavformat\gdv.c" />
+    <ClCompile Include="..\..\libavformat\genh.c" />
+    <ClCompile Include="..\..\libavformat\gifdec.c" />
+    <ClCompile Include="..\..\libavformat\gsmdec.c" />
+    <ClCompile Include="..\..\libavformat\gxf.c" />
     <ClCompile Include="..\..\libavformat\h261dec.c" />
     <ClCompile Include="..\..\libavformat\h263dec.c" />
     <ClCompile Include="..\..\libavformat\h264dec.c" />
+    <ClCompile Include="..\..\libavformat\hevcdec.c" />
+    <ClCompile Include="..\..\libavformat\hls.c" />
+    <ClCompile Include="..\..\libavformat\hnm.c" />
     <ClCompile Include="..\..\libavformat\icodec.c" />
-    <ClCompile Include="..\..\libavformat\ilbc.c" />
+    <ClCompile Include="..\..\libavformat\id3v1.c" />
+    <ClCompile Include="..\..\libavformat\id3v2.c" />
+    <ClCompile Include="..\..\libavformat\idcin.c" />
+    <ClCompile Include="..\..\libavformat\idroqdec.c" />
+    <ClCompile Include="..\..\libavformat\iff.c" />
+    <ClCompile Include="..\..\libavformat\img2.c" />
+    <ClCompile Include="..\..\libavformat\img2_alias_pix.c" />
+    <ClCompile Include="..\..\libavformat\img2_brender_pix.c" />
+    <ClCompile Include="..\..\libavformat\img2dec.c" />
     <ClCompile Include="..\..\libavformat\ingenientdec.c" />
+    <ClCompile Include="..\..\libavformat\ipmovie.c" />
     <ClCompile Include="..\..\libavformat\ircam.c" />
     <ClCompile Include="..\..\libavformat\ircamdec.c" />
+    <ClCompile Include="..\..\libavformat\isom.c" />
     <ClCompile Include="..\..\libavformat\iss.c" />
     <ClCompile Include="..\..\libavformat\iv8.c" />
     <ClCompile Include="..\..\libavformat\ivfdec.c" />
@@ -310,35 +230,166 @@
     <ClCompile Include="..\..\libavformat\jvdec.c" />
     <ClCompile Include="..\..\libavformat\lmlm4.c" />
     <ClCompile Include="..\..\libavformat\loasdec.c" />
+    <ClCompile Include="..\..\libavformat\lrc.c" />
+    <ClCompile Include="..\..\libavformat\lrcdec.c" />
     <ClCompile Include="..\..\libavformat\lvfdec.c" />
-    <ClCompile Include="..\..\libavformat\adxdec.c" />
+    <ClCompile Include="..\..\libavformat\lxfdec.c" />
+    <ClCompile Include="..\..\libavformat\m4vdec.c" />
+    <ClCompile Include="..\..\libavformat\matroska.c" />
+    <ClCompile Include="..\..\libavformat\matroskadec.c" />
+    <ClCompile Include="..\..\libavformat\metadata.c" />
     <ClCompile Include="..\..\libavformat\mgsts.c" />
     <ClCompile Include="..\..\libavformat\microdvddec.c" />
+    <ClCompile Include="..\..\libavformat\mj2kdec.c" />
+    <ClCompile Include="..\..\libavformat\mlpdec.c" />
+    <ClCompile Include="..\..\libavformat\mm.c" />
+    <ClCompile Include="..\..\libavformat\mmf.c" />
+    <ClCompile Include="..\..\libavformat\mov.c" />
+    <ClCompile Include="..\..\libavformat\mov_chan.c" />
+    <ClCompile Include="..\..\libavformat\mov_esds.c" />
+    <ClCompile Include="..\..\libavformat\mp3dec.c" />
+    <ClCompile Include="..\..\libavformat\mpc.c" />
+    <ClCompile Include="..\..\libavformat\mpc8.c" />
+    <ClCompile Include="..\..\libavformat\mpeg.c" />
+    <ClCompile Include="..\..\libavformat\mpegts.c" />
+    <ClCompile Include="..\..\libavformat\mpegvideodec.c" />
+    <ClCompile Include="..\..\libavformat\mpjpegdec.c" />
     <ClCompile Include="..\..\libavformat\mpl2dec.c" />
     <ClCompile Include="..\..\libavformat\mpsubdec.c" />
+    <ClCompile Include="..\..\libavformat\msf.c" />
+    <ClCompile Include="..\..\libavformat\msnwc_tcp.c" />
+    <ClCompile Include="..\..\libavformat\mtaf.c" />
     <ClCompile Include="..\..\libavformat\mtv.c" />
+    <ClCompile Include="..\..\libavformat\musx.c" />
+    <ClCompile Include="..\..\libavformat\mux.c" />
+    <ClCompile Include="..\..\libavformat\mvdec.c" />
+    <ClCompile Include="..\..\libavformat\mvi.c" />
+    <ClCompile Include="..\..\libavformat\mxf.c" />
+    <ClCompile Include="..\..\libavformat\mxfdec.c" />
     <ClCompile Include="..\..\libavformat\mxg.c" />
     <ClCompile Include="..\..\libavformat\ncdec.c" />
     <ClCompile Include="..\..\libavformat\nistspheredec.c" />
+    <ClCompile Include="..\..\libavformat\nspdec.c" />
+    <ClCompile Include="..\..\libavformat\nsvdec.c" />
+    <ClCompile Include="..\..\libavformat\nut.c" />
+    <ClCompile Include="..\..\libavformat\nutdec.c" />
+    <ClCompile Include="..\..\libavformat\nuv.c" />
+    <ClCompile Include="..\..\libavformat\oggdec.c" />
+    <ClCompile Include="..\..\libavformat\oggparsecelt.c" />
+    <ClCompile Include="..\..\libavformat\oggparsedaala.c" />
+    <ClCompile Include="..\..\libavformat\oggparsedirac.c" />
+    <ClCompile Include="..\..\libavformat\oggparseflac.c" />
+    <ClCompile Include="..\..\libavformat\oggparseogm.c" />
+    <ClCompile Include="..\..\libavformat\oggparseopus.c" />
+    <ClCompile Include="..\..\libavformat\oggparseskeleton.c" />
+    <ClCompile Include="..\..\libavformat\oggparsespeex.c" />
+    <ClCompile Include="..\..\libavformat\oggparsetheora.c" />
+    <ClCompile Include="..\..\libavformat\oggparsevorbis.c" />
+    <ClCompile Include="..\..\libavformat\oggparsevp8.c" />
+    <ClCompile Include="..\..\libavformat\oma.c" />
+    <ClCompile Include="..\..\libavformat\omadec.c" />
+    <ClCompile Include="..\..\libavformat\options.c" />
+    <ClCompile Include="..\..\libavformat\os_support.c" />
     <ClCompile Include="..\..\libavformat\paf.c" />
+    <ClCompile Include="..\..\libavformat\pcm.c" />
+    <ClCompile Include="..\..\libavformat\pcmdec.c" />
     <ClCompile Include="..\..\libavformat\pjsdec.c" />
     <ClCompile Include="..\..\libavformat\pmpdec.c" />
+    <ClCompile Include="..\..\libavformat\protocols.c" />
     <ClCompile Include="..\..\libavformat\psxstr.c" />
+    <ClCompile Include="..\..\libavformat\pva.c" />
     <ClCompile Include="..\..\libavformat\pvfdec.c" />
     <ClCompile Include="..\..\libavformat\qcp.c" />
+    <ClCompile Include="..\..\libavformat\qtpalette.c" />
+    <ClCompile Include="..\..\libavformat\r3d.c" />
+    <ClCompile Include="..\..\libavformat\rawdec.c" />
+    <ClCompile Include="..\..\libavformat\rawvideodec.c" />
     <ClCompile Include="..\..\libavformat\realtextdec.c" />
+    <ClCompile Include="..\..\libavformat\redspark.c" />
+    <ClCompile Include="..\..\libavformat\replaygain.c" />
+    <ClCompile Include="..\..\libavformat\riff.c" />
+    <ClCompile Include="..\..\libavformat\riffdec.c" />
+    <ClCompile Include="..\..\libavformat\rl2.c" />
+    <ClCompile Include="..\..\libavformat\rm.c" />
+    <ClCompile Include="..\..\libavformat\rmdec.c" />
+    <ClCompile Include="..\..\libavformat\rmsipr.c" />
+    <ClCompile Include="..\..\libavformat\rpl.c" />
+    <ClCompile Include="..\..\libavformat\rsd.c" />
     <ClCompile Include="..\..\libavformat\rso.c" />
     <ClCompile Include="..\..\libavformat\rsodec.c" />
+    <ClCompile Include="..\..\libavformat\s337m.c" />
     <ClCompile Include="..\..\libavformat\samidec.c" />
     <ClCompile Include="..\..\libavformat\sauce.c" />
+    <ClCompile Include="..\..\libavformat\sbcdec.c" />
+    <ClCompile Include="..\..\libavformat\sbgdec.c" />
+    <ClCompile Include="..\..\libavformat\sccdec.c" />
+    <ClCompile Include="..\..\libavformat\sdp.c" />
+    <ClCompile Include="..\..\libavformat\sdr2.c" />
+    <ClCompile Include="..\..\libavformat\sdsdec.c" />
+    <ClCompile Include="..\..\libavformat\sdxdec.c" />
+    <ClCompile Include="..\..\libavformat\segafilm.c" />
+    <ClCompile Include="..\..\libavformat\shortendec.c" />
+    <ClCompile Include="..\..\libavformat\sierravmd.c" />
+    <ClCompile Include="..\..\libavformat\siff.c" />
+    <ClCompile Include="..\..\libavformat\smacker.c" />
+    <ClCompile Include="..\..\libavformat\smjpeg.c" />
+    <ClCompile Include="..\..\libavformat\smjpegdec.c" />
     <ClCompile Include="..\..\libavformat\smush.c" />
-    <ClCompile Include="..\..\libavformat\subviewerdec.c" />
+    <ClCompile Include="..\..\libavformat\sol.c" />
+    <ClCompile Include="..\..\libavformat\soxdec.c" />
+    <ClCompile Include="..\..\libavformat\spdif.c" />
+    <ClCompile Include="..\..\libavformat\spdifdec.c" />
+    <ClCompile Include="..\..\libavformat\srtdec.c" />
+    <ClCompile Include="..\..\libavformat\stldec.c" />
+    <ClCompile Include="..\..\libavformat\subtitles.c" />
     <ClCompile Include="..\..\libavformat\subviewer1dec.c" />
+    <ClCompile Include="..\..\libavformat\subviewerdec.c" />
+    <ClCompile Include="..\..\libavformat\supdec.c" />
+    <ClCompile Include="..\..\libavformat\svag.c" />
+    <ClCompile Include="..\..\libavformat\swf.c" />
+    <ClCompile Include="..\..\libavformat\swfdec.c" />
+    <ClCompile Include="..\..\libavformat\takdec.c" />
     <ClCompile Include="..\..\libavformat\tedcaptionsdec.c" />
+    <ClCompile Include="..\..\libavformat\thp.c" />
     <ClCompile Include="..\..\libavformat\tiertexseq.c" />
     <ClCompile Include="..\..\libavformat\tmv.c" />
+    <ClCompile Include="..\..\libavformat\tta.c" />
+    <ClCompile Include="..\..\libavformat\tty.c" />
+    <ClCompile Include="..\..\libavformat\txd.c" />
+    <ClCompile Include="..\..\libavformat\ty.c" />
+    <ClCompile Include="..\..\libavformat\url.c" />
+    <ClCompile Include="..\..\libavformat\utils.c" />
+    <ClCompile Include="..\..\libavformat\v210.c" />
+    <ClCompile Include="..\..\libavformat\vag.c" />
+    <ClCompile Include="..\..\libavformat\vc1dec.c" />
+    <ClCompile Include="..\..\libavformat\vc1test.c" />
+    <ClCompile Include="..\..\libavformat\vivo.c" />
+    <ClCompile Include="..\..\libavformat\voc.c" />
+    <ClCompile Include="..\..\libavformat\voc_packet.c" />
+    <ClCompile Include="..\..\libavformat\vocdec.c" />
+    <ClCompile Include="..\..\libavformat\vorbiscomment.c" />
+    <ClCompile Include="..\..\libavformat\vpk.c" />
     <ClCompile Include="..\..\libavformat\vplayerdec.c" />
+    <ClCompile Include="..\..\libavformat\vqf.c" />
+    <ClCompile Include="..\..\libavformat\w64.c" />
+    <ClCompile Include="..\..\libavformat\wavdec.c" />
+    <ClCompile Include="..\..\libavformat\wc3movie.c" />
     <ClCompile Include="..\..\libavformat\webvttdec.c" />
+    <ClCompile Include="..\..\libavformat\westwood_aud.c" />
+    <ClCompile Include="..\..\libavformat\westwood_vqa.c" />
+    <ClCompile Include="..\..\libavformat\wsddec.c" />
+    <ClCompile Include="..\..\libavformat\wtv_common.c" />
+    <ClCompile Include="..\..\libavformat\wtvdec.c" />
+    <ClCompile Include="..\..\libavformat\wv.c" />
+    <ClCompile Include="..\..\libavformat\wvdec.c" />
+    <ClCompile Include="..\..\libavformat\wvedec.c" />
+    <ClCompile Include="..\..\libavformat\xa.c" />
+    <ClCompile Include="..\..\libavformat\xmv.c" />
+    <ClCompile Include="..\..\libavformat\xvag.c" />
+    <ClCompile Include="..\..\libavformat\xwma.c" />
+    <ClCompile Include="..\..\libavformat\yop.c" />
+    <ClCompile Include="..\..\libavformat\yuv4mpegdec.c" />
+    <ClCompile Include="..\..\libavformat\xb_smb_file.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

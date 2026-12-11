@@ -105,9 +105,8 @@ static int latm_parse(AVCodecParserContext *s1, AVCodecContext *avctx,
 }
 
 AVCodecParser ff_aac_latm_parser = {
-        { AV_CODEC_ID_AAC_LATM }, /* codec_ids */
-        sizeof(LATMParseContext), /* priv_data_size */
-        0, /* parser_init */
-        latm_parse, /* parser_parse */
-        ff_parse_close, /* parser_close */
-    };
+    { AV_CODEC_ID_AAC_LATM },
+    sizeof(LATMParseContext),
+    0, latm_parse,
+    ff_parse_close
+};
