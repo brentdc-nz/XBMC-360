@@ -20,6 +20,9 @@
 
 #include "keyboard.h"
 #include "pyutil.h"
+#include "guilib\dialogs\GUIDialogKeyboard.h"
+#include "guilib\GUIWindowManager.h"
+#include "ApplicationMessenger.h"
 
 using namespace std;
 
@@ -47,7 +50,6 @@ namespace PYXBMC
 		if (cDefault) self->strDefault = cDefault;
 		if (cHeading) self->strHeading = cHeading;
 		self->bHidden = (bHidden != 0);
-		self->bConfirmed = false;
 
 		return (PyObject*)self;
 	}
@@ -67,14 +69,24 @@ namespace PYXBMC
 
 	PyObject* Keyboard_DoModal(Keyboard *self, PyObject *args)
 	{
-		int autoClose = 0;
-		if (!PyArg_ParseTuple(args, (char*)"|i", &autoClose))
+		CGUIDialogKeyboard* pKeyboard = (CGUIDialogKeyboard*)g_windowManager.GetWindow(WINDOW_DIALOG_KEYBOARD);
+		if(!pKeyboard)
+		{
+			PyErr_SetString(PyExc_SystemError, "Unable to load virtual keyboard");
 			return NULL;
-
-		// TODO: Implement keyboard dialog when CGUIDialogKeyboard is available
-		// For now, accept the default text as input
-		self->bConfirmed = true;
-
+		}
+		int autoClose = 0;
+		if (!PyArg_ParseTuple(args, (char*)"|i", &autoClose)) return NULL;
+		pKeyboard->Initialize();
+		pKeyboard->CenterWindow();
+		pKeyboard->SetHeading(self->strHeading);
+		CStdString strDefault(self->strDefault);
+		pKeyboard->SetText(strDefault);
+		pKeyboard->SetHiddenInput(self->bHidden);
+		if (autoClose > 0)
+			pKeyboard->SetAutoClose(autoClose);
+		// do modal of dialog
+		PyXBMCWaitForThreadMessage(TMSG_DIALOG_DOMODAL, WINDOW_DIALOG_KEYBOARD, g_windowManager.GetActiveWindow());
 		Py_RETURN_NONE;
 	}
 
@@ -137,7 +149,13 @@ namespace PYXBMC
 
 	PyObject* Keyboard_GetText(Keyboard *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->strDefault.c_str());
+		CGUIDialogKeyboard* pKeyboard = (CGUIDialogKeyboard*)g_windowManager.GetWindow(WINDOW_DIALOG_KEYBOARD);
+		if(!pKeyboard)
+		{
+			PyErr_SetString(PyExc_SystemError, "Unable to load keyboard");
+			return NULL;
+		}
+		return Py_BuildValue((char*)"s", pKeyboard->GetText().c_str());
 	}
 
 	// isConfirmed method
@@ -146,9 +164,13 @@ namespace PYXBMC
 
 	PyObject* Keyboard_IsConfirmed(Keyboard *self, PyObject *args)
 	{
-		if (self->bConfirmed)
-			Py_RETURN_TRUE;
-		Py_RETURN_FALSE;
+		CGUIDialogKeyboard* pKeyboard = (CGUIDialogKeyboard*)g_windowManager.GetWindow(WINDOW_DIALOG_KEYBOARD);
+		if(!pKeyboard)
+		{
+			PyErr_SetString(PyExc_SystemError, "Unable to load keyboard");
+			return NULL;
+		}
+		return Py_BuildValue((char*)"b", (char)pKeyboard->IsConfirmed());
 	}
 
 	PyMethodDef Keyboard_methods[] = {

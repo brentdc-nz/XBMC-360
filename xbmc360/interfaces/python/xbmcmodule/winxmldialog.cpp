@@ -19,16 +19,19 @@
  */
 
 #include "winxml.h"
-#include "Python.h"
 #include "pyutil.h"
 #include "GUIPythonWindowXMLDialog.h"
-#include "utils/log.h"
+#include "guilib\SkinInfo.h"
+#include "FileSystem\File.h"
+#include "utils\URIUtils.h"
+
+using namespace std;
+
+#define ACTIVE_WINDOW  g_windowManager.GetActiveWindow()
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-using namespace std;
 
 namespace PYXBMC
 {
@@ -38,15 +41,7 @@ namespace PYXBMC
 
 		self = (WindowXMLDialog*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
-
-		new(&self->sXMLFileName) string();
-		new(&self->sFallBackPath) string();
-		new(&self->vecControls) vector<Control*>();
-
 		self->iWindowId = -1;
-		self->bModal = true;
-		self->pWindow = NULL;
-
 		PyObject* pyOXMLname = NULL;
 		PyObject* pyOname = NULL;
 		PyObject* pyDName = NULL;
@@ -56,27 +51,64 @@ namespace PYXBMC
 		string strDefault = "Default";
 		string resolution = "720p";
 
-		if (!PyArg_ParseTuple(args, (char*)"OO|OO", &pyOXMLname, &pyOname, &pyDName, &pyRes))
-			return NULL;
+		if (!PyArg_ParseTuple(args, (char*)"OO|OO", &pyOXMLname, &pyOname, &pyDName, &pyRes)) return NULL;
 
 		PyXBMCGetUnicodeString(strXMLname, pyOXMLname);
 		PyXBMCGetUnicodeString(strFallbackPath, pyOname);
 		if (pyDName) PyXBMCGetUnicodeString(strDefault, pyDName);
 		if (pyRes) PyXBMCGetUnicodeString(resolution, pyRes);
 
-		// TODO: Resolve skin XML path via g_SkinInfo
-		// TODO: Check XFILE::CFile::Exists for the XML
-		// TODO: Fall back to script's resources/skins/<default>/<res> folder
-		self->sXMLFileName = strXMLname;
+		RESOLUTION res = INVALID;
+		CStdString strSkinPath = g_SkinInfo.GetSkinPath(strXMLname, &res);
+
+		// Check to see if the XML file exists in current skin. If not use fallback path to find a skin for the script
+		if (!XFILE::CFile::Exists(strSkinPath))
+		{
+			// Check for the matching folder for the skin in the fallback skins folder
+			CStdString fallbackPath = URIUtils::AddFileToFolder(strFallbackPath, "resources");
+			fallbackPath = URIUtils::AddFileToFolder(fallbackPath, "skins");
+			CStdString basePath = URIUtils::AddFileToFolder(fallbackPath, URIUtils::GetFileName(g_SkinInfo.GetBaseDir()));
+			strSkinPath = g_SkinInfo.GetSkinPath(strXMLname, &res, basePath);
+			if (!XFILE::CFile::Exists(strSkinPath))
+			{
+				// Finally fallback to the DefaultSkin as it didn't exist in either the XBMC Skin folder or the fallback skin folder
+				CStdString basePath = URIUtils::AddFileToFolder(fallbackPath, strDefault);
+				// TODO: CSkinInfo::TranslateResolution() is not in the port's guilib\SkinInfo
+				//res = CSkinInfo::TranslateResolution(resolution, HDTV_720p);
+				CSkinInfo skinInfo;
+				strSkinPath = skinInfo.GetSkinPath(strXMLname, &res, basePath);
+				if (!XFILE::CFile::Exists(strSkinPath))
+				{
+					skinInfo.Load(basePath);
+					strSkinPath = skinInfo.GetSkinPath(strXMLname, &res, basePath);
+
+					if (!XFILE::CFile::Exists(strSkinPath))
+					{
+						CStdString error;
+						error.Format("XML file(%s) for window is missing", strSkinPath);
+						PyErr_SetString(PyExc_TypeError, error.c_str());
+						return NULL;
+					}
+				}
+			}
+		}
 		self->sFallBackPath = strFallbackPath;
+		self->sXMLFileName = strSkinPath;
 		self->bUsingXML = true;
 
-		// TODO: Create CGUIPythonWindowXMLDialog window instance
-		// TODO: Window_CreateNewWindow((Window*)self, true);
-		CLog::Log(LOGDEBUG, "Python: WindowXMLDialog created (stub) - XML: %s", strXMLname.c_str());
-
+		// create new GUIWindow
+		if (!Window_CreateNewWindow((Window*)self, true))
+		{
+			// error is already set by Window_CreateNewWindow, just release the memory
+			Py_TYPE(self)->tp_free((PyObject*)self);
+			return NULL;
+		}
+		((CGUIWindow*)(self->pWindow))->SetCoordsRes(res);
 		return (PyObject*)self;
 	}
+
+	PyDoc_STRVAR(windowXMLDialog__doc__,
+		"WindowXMLDialog(xmlFilename, scriptPath[, defaultSkin, defaultRes]) -- Create a new WindowXMLDialog.\n");
 
 	PyMethodDef windowXMLDialog_methods[] = {
 		{NULL, NULL, 0, NULL}
@@ -92,7 +124,7 @@ namespace PYXBMC
 		WindowXMLDialog_Type.tp_basicsize = sizeof(WindowXMLDialog);
 		WindowXMLDialog_Type.tp_dealloc = (destructor)Window_Dealloc;
 		WindowXMLDialog_Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-		WindowXMLDialog_Type.tp_doc = (char*)"WindowXMLDialog(xmlFilename, scriptPath[, defaultSkin, defaultRes]) -- Create a new WindowXMLDialog.";
+		WindowXMLDialog_Type.tp_doc = windowXMLDialog__doc__;
 		WindowXMLDialog_Type.tp_methods = windowXMLDialog_methods;
 		WindowXMLDialog_Type.tp_base = &WindowXML_Type;
 		WindowXMLDialog_Type.tp_new = WindowXMLDialog_New;

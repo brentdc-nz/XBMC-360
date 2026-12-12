@@ -21,147 +21,225 @@
 #include "infotagvideo.h"
 #include "pyutil.h"
 
-using namespace std;
-
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 namespace PYXBMC
 {
-	PyObject* InfoTagVideo_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	/*
+	 * allocate a new InfoTagVideo. Used for c++ and not the python user
+	 * returns a new reference
+	 */
+	InfoTagVideo* InfoTagVideo_FromCVideoInfoTag(const CVideoInfoTag& infoTag)
 	{
-		InfoTagVideo *self;
-
-		self = (InfoTagVideo*)type->tp_alloc(type, 0);
+		InfoTagVideo* self = (InfoTagVideo*)InfoTagVideo_Type.tp_alloc(&InfoTagVideo_Type, 0);
 		if (!self) return NULL;
 
-		new(&self->director) string();
-		new(&self->writingCredits) string();
-		new(&self->genre) string();
-		new(&self->tagLine) string();
-		new(&self->plotOutline) string();
-		new(&self->plot) string();
-		new(&self->pictureURL) string();
-		new(&self->title) string();
-		new(&self->originalTitle) string();
-		new(&self->votes) string();
-		new(&self->cast) string();
-		new(&self->file) string();
-		new(&self->path) string();
-		new(&self->IMDBNumber) string();
-		new(&self->premiered) string();
-		new(&self->firstAired) string();
-		new(&self->lastPlayed) string();
+		// tp_alloc() returns raw memory, so the embedded tag has to be constructed first
+		new(&self->infoTag) CVideoInfoTag();
+		self->infoTag = infoTag;
 
-		self->year = 0;
-		self->rating = 0.0f;
-		self->playCount = 0;
-
-		return (PyObject*)self;
+		return self;
 	}
 
 	void InfoTagVideo_Dealloc(InfoTagVideo* self)
 	{
-		self->director.~string();
-		self->writingCredits.~string();
-		self->genre.~string();
-		self->tagLine.~string();
-		self->plotOutline.~string();
-		self->plot.~string();
-		self->pictureURL.~string();
-		self->title.~string();
-		self->originalTitle.~string();
-		self->votes.~string();
-		self->cast.~string();
-		self->file.~string();
-		self->path.~string();
-		self->IMDBNumber.~string();
-		self->premiered.~string();
-		self->firstAired.~string();
-		self->lastPlayed.~string();
+		// destroy the embedded tag before the object memory is released
+		self->infoTag.~CVideoInfoTag();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
-	PyDoc_STRVAR(getDirector__doc__, "getDirector() -- returns a string.\n");
+	// InfoTagVideo_GetDirector
+	PyDoc_STRVAR(getDirector__doc__,
+		"getDirector() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetDirector(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->director.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strDirector.c_str());
+	}
 
-	PyDoc_STRVAR(getWritingCredits__doc__, "getWritingCredits() -- returns a string.\n");
+	// InfoTagVideo_GetWritingCredits
+	PyDoc_STRVAR(getWritingCredits__doc__,
+		"getWritingCredits() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetWritingCredits(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->writingCredits.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strWritingCredits.c_str());
+	}
 
-	PyDoc_STRVAR(getGenre__doc__, "getGenre() -- returns a string.\n");
+	// InfoTagVideo_GetGenre
+	PyDoc_STRVAR(getGenre__doc__,
+		"getGenre() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetGenre(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->genre.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strGenre.c_str());
+	}
 
-	PyDoc_STRVAR(getTagLine__doc__, "getTagLine() -- returns a string.\n");
+	// InfoTagVideo_GetTagLine
+	PyDoc_STRVAR(getTagLine__doc__,
+		"getTagLine() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetTagLine(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->tagLine.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strTagLine.c_str());
+	}
 
-	PyDoc_STRVAR(getPlotOutline__doc__, "getPlotOutline() -- returns a string.\n");
+	// InfoTagVideo_GetPlotOutline
+	PyDoc_STRVAR(getPlotOutline__doc__,
+		"getPlotOutline() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetPlotOutline(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->plotOutline.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strPlotOutline.c_str());
+	}
 
-	PyDoc_STRVAR(getPlot__doc__, "getPlot() -- returns a string.\n");
+	// InfoTagVideo_GetPlot
+	PyDoc_STRVAR(getPlot__doc__,
+		"getPlot() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetPlot(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->plot.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strPlot.c_str());
+	}
 
-	PyDoc_STRVAR(getPictureURL__doc__, "getPictureURL() -- returns a string.\n");
+	// InfoTagVideo_GetPictureURL
+	PyDoc_STRVAR(getPictureURL__doc__,
+		"getPictureURL() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetPictureURL(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->pictureURL.c_str()); }
+	{
+		// CVideoInfoTag::m_strPictureURL is a plain CStdString in this port (no CScraperUrl)
+		return Py_BuildValue((char*)"s", self->infoTag.m_strPictureURL.c_str());
+	}
 
-	PyDoc_STRVAR(getTitle__doc__, "getTitle() -- returns a string.\n");
+	// InfoTagVideo_GetTitle
+	PyDoc_STRVAR(getTitle__doc__,
+		"getTitle() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetTitle(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->title.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strTitle.c_str());
+	}
 
-	PyDoc_STRVAR(getOriginalTitle__doc__, "getOriginalTitle() -- returns a string.\n");
+	// InfoTagVideo_GetOriginalTitle
+	PyDoc_STRVAR(getOriginalTitle__doc__,
+		"getOriginalTitle() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetOriginalTitle(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->originalTitle.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strOriginalTitle.c_str());
+	}
 
-	PyDoc_STRVAR(getVotes__doc__, "getVotes() -- returns a string.\n");
+	// InfoTagVideo_GetVotes
+	PyDoc_STRVAR(getVotes__doc__,
+		"getVotes() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetVotes(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->votes.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strVotes.c_str());
+	}
 
-	PyDoc_STRVAR(getCast__doc__, "getCast() -- returns a string.\n");
+	// InfoTagVideo_GetCast
+	PyDoc_STRVAR(getCast__doc__,
+		"getCast() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetCast(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->cast.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.GetCast(true).c_str());
+	}
 
-	PyDoc_STRVAR(getFile__doc__, "getFile() -- returns a string.\n");
+	// InfoTagVideo_GetFile
+	PyDoc_STRVAR(getFile__doc__,
+		"getFile() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetFile(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->file.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strFile.c_str());
+	}
 
-	PyDoc_STRVAR(getPath__doc__, "getPath() -- returns a string.\n");
+	// InfoTagVideo_GetPath
+	PyDoc_STRVAR(getPath__doc__,
+		"getPath() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetPath(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->path.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strPath.c_str());
+	}
 
-	PyDoc_STRVAR(getIMDBNumber__doc__, "getIMDBNumber() -- returns a string.\n");
+	/*// InfoTagVideo_GetDVDLabel
+	PyDoc_STRVAR(getDVDLabel__doc__,
+		"getDVDLabel() -- returns a string.\n");
+
+	PyObject* InfoTagVideo_GetDVDLabel(InfoTagVideo *self, PyObject *args)
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strDVDLabel.c_str());
+	}
+	*/
+
+	// InfoTagVideo_GetIMDBNumber
+	PyDoc_STRVAR(getIMDBNumber__doc__,
+		"getIMDBNumber() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetIMDBNumber(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->IMDBNumber.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strIMDBNumber.c_str());
+	}
 
-	PyDoc_STRVAR(getYear__doc__, "getYear() -- returns an integer.\n");
+	// InfoTagVideo_GetYear
+	PyDoc_STRVAR(getYear__doc__,
+		"getYear() -- returns a integer.\n");
+
 	PyObject* InfoTagVideo_GetYear(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"i", self->year); }
+	{
+		return Py_BuildValue((char*)"i", self->infoTag.m_iYear);
+	}
 
-	PyDoc_STRVAR(getRating__doc__, "getRating() -- returns a float.\n");
-	PyObject* InfoTagVideo_GetRating(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"f", self->rating); }
+	// InfoTagVideo_GetPremiered
+	PyDoc_STRVAR(getPremiered__doc__,
+		"getPremiered() -- returns a string.\n");
 
-	PyDoc_STRVAR(getFirstAired__doc__, "getFirstAired() -- returns a string.\n");
-	PyObject* InfoTagVideo_GetFirstAired(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->firstAired.c_str()); }
-
-	PyDoc_STRVAR(getPremiered__doc__, "getPremiered() -- returns a string.\n");
 	PyObject* InfoTagVideo_GetPremiered(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->premiered.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strPremiered.c_str());
+	}
 
-	PyDoc_STRVAR(getPlayCount__doc__, "getPlayCount() -- returns an integer.\n");
+	// InfoTagVideo_GetFirstAired
+	PyDoc_STRVAR(getFirstAired__doc__,
+		"getFirstAired() -- returns a string.\n");
+
+	PyObject* InfoTagVideo_GetFirstAired(InfoTagVideo *self, PyObject *args)
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_strFirstAired.c_str());
+	}
+
+	// InfoTagVideo_GetRating
+	PyDoc_STRVAR(getRating__doc__,
+		"getRating() -- returns a float.\n");
+
+	PyObject* InfoTagVideo_GetRating(InfoTagVideo *self, PyObject *args)
+	{
+		return Py_BuildValue((char*)"f", self->infoTag.m_fRating);
+	}
+
+	// InfoTagVideo_GetPlayCount
+	PyDoc_STRVAR(getPlayCount__doc__,
+		"getPlayCount() -- returns a integer.\n");
+
 	PyObject* InfoTagVideo_GetPlayCount(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"i", self->playCount); }
+	{
+		return Py_BuildValue((char*)"i", self->infoTag.m_playCount);
+	}
 
-	PyDoc_STRVAR(getLastPlayed__doc__, "getLastPlayed() -- returns a string.\n");
+	// InfoTagVideo_GetLastPlayed
+	PyDoc_STRVAR(getLastPlayed__doc__,
+		"getLastPlayed() -- returns a string.\n");
+
 	PyObject* InfoTagVideo_GetLastPlayed(InfoTagVideo *self, PyObject *args)
-	{ return Py_BuildValue((char*)"s", self->lastPlayed.c_str()); }
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.m_lastPlayed.c_str());
+	}
 
 	PyMethodDef InfoTagVideo_methods[] = {
 		{(char*)"getDirector", (PyCFunction)InfoTagVideo_GetDirector, METH_VARARGS, getDirector__doc__},
@@ -179,18 +257,18 @@ namespace PYXBMC
 		{(char*)"getPath", (PyCFunction)InfoTagVideo_GetPath, METH_VARARGS, getPath__doc__},
 		{(char*)"getIMDBNumber", (PyCFunction)InfoTagVideo_GetIMDBNumber, METH_VARARGS, getIMDBNumber__doc__},
 		{(char*)"getYear", (PyCFunction)InfoTagVideo_GetYear, METH_VARARGS, getYear__doc__},
-		{(char*)"getRating", (PyCFunction)InfoTagVideo_GetRating, METH_VARARGS, getRating__doc__},
-		{(char*)"getFirstAired", (PyCFunction)InfoTagVideo_GetFirstAired, METH_VARARGS, getFirstAired__doc__},
 		{(char*)"getPremiered", (PyCFunction)InfoTagVideo_GetPremiered, METH_VARARGS, getPremiered__doc__},
+		{(char*)"getFirstAired", (PyCFunction)InfoTagVideo_GetFirstAired, METH_VARARGS, getFirstAired__doc__},
+		{(char*)"getRating", (PyCFunction)InfoTagVideo_GetRating, METH_VARARGS, getRating__doc__},
 		{(char*)"getPlayCount", (PyCFunction)InfoTagVideo_GetPlayCount, METH_VARARGS, getPlayCount__doc__},
 		{(char*)"getLastPlayed", (PyCFunction)InfoTagVideo_GetLastPlayed, METH_VARARGS, getLastPlayed__doc__},
 		{NULL, NULL, 0, NULL}
 	};
 
-	PyDoc_STRVAR(infoTagVideo__doc__,
+	PyDoc_STRVAR(videoInfoTag__doc__,
 		"InfoTagVideo class.\n"
 		"\n"
-		"To get video info tag from a listitem or the player.\n");
+		"");
 
 	PyTypeObject InfoTagVideo_Type;
 
@@ -202,10 +280,10 @@ namespace PYXBMC
 		InfoTagVideo_Type.tp_basicsize = sizeof(InfoTagVideo);
 		InfoTagVideo_Type.tp_dealloc = (destructor)InfoTagVideo_Dealloc;
 		InfoTagVideo_Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-		InfoTagVideo_Type.tp_doc = infoTagVideo__doc__;
+		InfoTagVideo_Type.tp_doc = videoInfoTag__doc__;
 		InfoTagVideo_Type.tp_methods = InfoTagVideo_methods;
 		InfoTagVideo_Type.tp_base = 0;
-		InfoTagVideo_Type.tp_new = InfoTagVideo_New;
+		InfoTagVideo_Type.tp_new = 0;
 	}
 }
 

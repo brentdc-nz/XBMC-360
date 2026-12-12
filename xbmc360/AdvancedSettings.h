@@ -12,6 +12,7 @@ public:
 	void Clear();
 
 	int m_logLevel;
+	bool m_fullScreenOnMovieStart;
 
 	bool m_videoUseTimeSeeking;
 	int m_videoTimeSeekForwardBig;

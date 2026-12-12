@@ -218,6 +218,25 @@ CFileItemPtr CPlayList::operator[] (int iItem)
 }
 
 // Remove item from playlist by position
+void CPlayList::Remove(const CStdString& strFileName)
+{
+	int iOrder = -1;
+	ivecItems it;
+	it = m_vecItems.begin();
+	while (it != m_vecItems.end() )
+	{
+		CFileItemPtr item = *it;
+		if (item->GetPath() == strFileName)
+		{
+			iOrder = item->m_iprogramCount;
+			it = m_vecItems.erase(it);
+		}
+		else
+			++it;
+	}
+	DecrementOrder(iOrder);
+}
+
 void CPlayList::Remove(int position)
 {
 	int iOrder = -1;

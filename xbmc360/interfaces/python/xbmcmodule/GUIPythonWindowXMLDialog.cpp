@@ -19,25 +19,45 @@
  */
 
 #include "GUIPythonWindowXMLDialog.h"
-#include "utils/log.h"
+#include "guilib\GUIWindowManager.h"
+#include "Application.h"
+#include "ApplicationMessenger.h"
 
-using namespace std;
-
-// TODO: Full implementation requires CGUIWindowManager, CApplicationMessenger
-
-CGUIPythonWindowXMLDialog::CGUIPythonWindowXMLDialog(int id, string strXML, string strFallBackPath)
+CGUIPythonWindowXMLDialog::CGUIPythonWindowXMLDialog(int id, CStdString strXML, CStdString strFallBackPath)
 : CGUIPythonWindowXML(id, strXML, strFallBackPath)
 {
 	m_bRunning = false;
+	m_loadOnDemand = false;
 }
 
 CGUIPythonWindowXMLDialog::~CGUIPythonWindowXMLDialog(void)
 {
 }
 
+bool CGUIPythonWindowXMLDialog::OnMessage(CGUIMessage &message)
+{
+	if (message.GetMessage() == GUI_MSG_WINDOW_DEINIT)
+	{
+		CGUIWindow *pWindow = g_windowManager.GetWindow(g_windowManager.GetActiveWindow());
+		if (pWindow)
+			g_windowManager.ShowOverlay(pWindow->GetOverlayState());
+		return CGUIWindow::OnMessage(message);
+	}
+	return CGUIPythonWindowXML::OnMessage(message);
+}
+
 void CGUIPythonWindowXMLDialog::Show(bool show /* = true */)
 {
-	// TODO: Send via ApplicationMessenger for thread safety
+	// xbmc4xbox hops to the application thread for this (TMSG_GUI_PYTHON_DIALOG -> Show_Internal()),
+	// leaving the graphics lock while it waits. The port's CApplicationMessenger has no handler for
+	// that message, so run it here instead: Window_Show()/Window_Close() call us with the graphics
+	// lock (PyXBMCGUILock) held, which is also how the port's CGUIDialog::Show() works.
+	// TODO: restore the thread message once ApplicationMessenger handles TMSG_GUI_PYTHON_DIALOG:
+	//	int count = ExitCriticalSection(g_graphicsContext);
+	//	ThreadMessage tMsg = {TMSG_GUI_PYTHON_DIALOG, 1, show ? 1 : 0};
+	//	tMsg.lpVoid = this;
+	//	g_application.getApplicationMessenger().SendMessage(tMsg, true);
+	//	RestoreCriticalSection(g_graphicsContext, count);
 	Show_Internal(show);
 }
 
@@ -45,14 +65,19 @@ void CGUIPythonWindowXMLDialog::Show_Internal(bool show /* = true */)
 {
 	if (show)
 	{
-		// TODO: g_windowManager.RouteToWindow(this);
-		// TODO: Send GUI_MSG_WINDOW_INIT
+		g_windowManager.RouteToWindow(this);
+
+		// active this dialog...
+		CGUIMessage msg(GUI_MSG_WINDOW_INIT,0,0);
+		OnMessage(msg);
 		m_bRunning = true;
 	}
-	else
+	else // hide
 	{
-		// TODO: Send GUI_MSG_WINDOW_DEINIT
-		// TODO: g_windowManager.RemoveDialog(GetID());
+		CGUIMessage msg(GUI_MSG_WINDOW_DEINIT,0,0);
+		OnMessage(msg);
+
+		g_windowManager.RemoveDialog(GetID());
 		m_bRunning = false;
 	}
 }

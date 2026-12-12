@@ -22,7 +22,6 @@
 
 #include "Python.h"
 #include "window.h"
-#include "control.h"
 #include <string>
 #include <vector>
 
@@ -32,29 +31,20 @@ extern "C" {
 
 namespace PYXBMC
 {
-	// WindowXML extends Window with XML skin file info
 	typedef struct {
-		PyObject_HEAD
-		int iWindowId;
-		int iOldWindowId;
-		int iCurrentControlId;
-		bool bModal;
-		bool bIsPythonWindow;
-		bool bUsingXML;
-		std::vector<Control*> vecControls;
-		std::string sXMLFileName;
-		std::string sFallBackPath;
-		void* pWindow; // TODO: CGUIPythonWindowXML* when available
+		PyObject_HEAD_XBMC_WINDOW
 	} WindowXML;
 
-	// WindowXMLDialog is same struct as WindowXML
-	typedef WindowXML WindowXMLDialog;
+	typedef struct {
+		PyObject_HEAD_XBMC_WINDOW
+	} WindowXMLDialog;
 
 	extern PyTypeObject WindowXML_Type;
 	extern PyTypeObject WindowXMLDialog_Type;
 
 	void initWindowXML_Type();
 	void initWindowXMLDialog_Type();
+
 	void Window_Dealloc(Window* self);
 }
 

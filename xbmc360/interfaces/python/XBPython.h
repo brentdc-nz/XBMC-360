@@ -39,6 +39,11 @@ typedef struct {
 
 typedef std::vector<PyElem> PyList;
 
+typedef struct {
+	int (*func)(void *);
+	void *arg;
+} PyPendingCall;
+
 class XBPython : public IPlayerCallback
 {
 public:
@@ -73,6 +78,12 @@ public:
 	void RegisterPythonPlayerCallBack(IPlayerCallback* pCallback);
 	void UnregisterPythonPlayerCallBack(IPlayerCallback* pCallback);
 	void PulseGlobalEvent();
+	void WaitForEvent(HANDLE hEvent, DWORD timeout);
+	// Python 3 only runs Py_AddPendingCall() callbacks on the thread that
+	// initialised the interpreter (the app thread), so callbacks meant for
+	// scripts are queued here and run on a script thread by MakePendingCalls()
+	int  AddPendingCall(int (*func)(void *), void *arg);
+	int  MakePendingCalls();
 
 	// Player event forwarding (called from CApplication)
 	virtual void OnPlayBackEnded();
@@ -96,6 +107,9 @@ private:
 	bool             m_bFinalizeScheduled;
 
 	CCriticalSection m_critSection;
+	HANDLE           m_globalEvent;
+	CCriticalSection m_critPendingCalls;
+	std::vector<PyPendingCall> m_vecPendingCalls;
 	PyList           m_vecPyList;
 	std::vector<IPlayerCallback*> m_vecPlayerCallbackList;
 };

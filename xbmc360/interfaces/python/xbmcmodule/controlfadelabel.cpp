@@ -20,6 +20,8 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIFadeLabelControl.h"
+#include "guilib\GUIFontManager.h"
 
 using namespace std;
 
@@ -29,70 +31,125 @@ extern "C" {
 
 namespace PYXBMC
 {
-	PyObject* ControlFadeLabel_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	PyObject* ControlFadeLabel_New(PyTypeObject *type,
+		PyObject *args,
+		PyObject *kwds )
 	{
-		ControlFadeLabel *self;
-		static const char *keywords[] = { "x", "y", "width", "height",
-			"font", "textColor", "alignment", NULL };
+		static const char *keywords[] = {
+			"x", "y", "width", "height", "font", "textColor", "alignment", NULL };
 
+		ControlFadeLabel *self;
 		char *cFont = NULL;
 		char *cTextColor = NULL;
 
 		self = (ControlFadeLabel*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
 		new(&self->strFont) string();
-		new(&self->vecLabels) vector<string>();
+		new(&self->vecLabels) std::vector<string>();
 
+		// set up default values in case they are not supplied
+		self->strFont = "font13";
 		self->textColor = 0xffffffff;
-		self->align = 0;
+		self->align = XBFONT_LEFT;
 
 		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiii|ssl", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
-			&cFont, &cTextColor, &self->align))
+			args,
+			kwds,
+			(char*)"llll|ssl",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
+			&cFont,
+			&cTextColor,
+			&self->align ))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
 			return NULL;
 		}
 
 		if (cFont) self->strFont = cFont;
-		else self->strFont = "font13";
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
+		if (cTextColor) sscanf(cTextColor, "%x", &self->textColor);
 
 		self->pGUIControl = NULL;
+
 		return (PyObject*)self;
 	}
 
-	void ControlFadeLabel_Dealloc(ControlFadeLabel* self)
+	void ControlFadeLabel_Dealloc(Control* self)
 	{
-		self->strFont.~string();
-		self->vecLabels.~vector();
+		ControlFadeLabel *pControl = (ControlFadeLabel*)self;
+		pControl->vecLabels.clear();
+		pControl->vecLabels.~vector();
+		pControl->strFont.~string();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	CGUIControl* ControlFadeLabel_Create(ControlFadeLabel* pControl)
+	{
+		CLabelInfo label;
+		label.font = g_fontManager.GetFont(pControl->strFont);
+		label.textColor = label.focusedColor = pControl->textColor;
+		label.align = pControl->align;
+		pControl->pGUIControl = new CGUIFadeLabelControl(
+			pControl->iParentId,
+			pControl->iControlId,
+			(float)pControl->dwPosX,
+			(float)pControl->dwPosY,
+			(float)pControl->dwWidth,
+			(float)pControl->dwHeight,
+			label,
+			true,
+			0,
+			true);
+
+		CGUIMessage msg(GUI_MSG_LABEL_RESET, pControl->iParentId, pControl->iControlId);
+		pControl->pGUIControl->OnMessage(msg);
+
+		return pControl->pGUIControl;
+	}
+
+	// addLabel() Method
 	PyDoc_STRVAR(addLabel__doc__,
 		"addLabel(label) -- Add a label to this control for scrolling.\n");
+
 	PyObject* ControlFadeLabel_AddLabel(ControlFadeLabel *self, PyObject *args)
 	{
 		PyObject *pObjectText;
-		if (!PyArg_ParseTuple(args, (char*)"O", &pObjectText)) return NULL;
+		string strText;
 
-		string utf8String;
-		if (!PyXBMCGetUnicodeString(utf8String, pObjectText, 1)) return NULL;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pObjectText))   return NULL;
+		if (!PyXBMCGetUnicodeString(strText, pObjectText, 1)) return NULL;
 
-		self->vecLabels.push_back(utf8String);
-		// TODO: Update GUI control when available
+		ControlFadeLabel *pControl = (ControlFadeLabel*)self;
+		CGUIMessage msg(GUI_MSG_LABEL_ADD, pControl->iParentId, pControl->iControlId);
+		msg.SetLabel(strText);
 
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (pControl->pGUIControl) pControl->pGUIControl->OnMessage(msg);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
+	// reset() Method
 	PyDoc_STRVAR(reset_fadelabel__doc__,
 		"reset() -- Clear this fade label.\n");
+
 	PyObject* ControlFadeLabel_Reset(ControlFadeLabel *self, PyObject *args)
 	{
-		self->vecLabels.clear();
-		// TODO: Update GUI control when available
-		Py_RETURN_NONE;
+		ControlFadeLabel *pControl = (ControlFadeLabel*)self;
+		CGUIMessage msg(GUI_MSG_LABEL_RESET, pControl->iParentId, pControl->iControlId);
+
+		pControl->vecLabels.clear();
+		PyXBMCGUILock();
+		if (pControl->pGUIControl) pControl->pGUIControl->OnMessage(msg);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyMethodDef ControlFadeLabel_methods[] = {

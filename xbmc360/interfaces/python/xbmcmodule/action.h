@@ -23,6 +23,8 @@
 #include "Python.h"
 #include <string>
 
+class CAction;
+
 // python type checking
 #define Action_Check(op) PyObject_TypeCheck(op, &PYXBMC::Action_Type)
 #define Action_CheckExact(op) (Py_TYPE(op) == &PYXBMC::Action_Type)
@@ -44,6 +46,8 @@ namespace PYXBMC
 	} Action;
 
 	extern PyTypeObject Action_Type;
+
+	PyObject* Action_FromAction(const CAction& action);
 
 	void initAction_Type();
 }

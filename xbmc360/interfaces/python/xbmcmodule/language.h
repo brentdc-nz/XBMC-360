@@ -21,19 +21,17 @@
  */
 
 #include "Python.h"
-#include <string>
+
+class CLocalizeStrings;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 namespace PYXBMC
 {
 	typedef struct {
 		PyObject_HEAD
-		std::string strScriptPath;
-		std::string strDefaultLanguage;
-		// TODO: CLocalizeStrings* pLanguage; (not yet available)
+		CLocalizeStrings* pLanguage;
 	} Language;
 
 	extern PyTypeObject Language_Type;

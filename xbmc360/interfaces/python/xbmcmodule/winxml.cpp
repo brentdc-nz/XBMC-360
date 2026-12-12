@@ -20,8 +20,15 @@
 
 #include "winxml.h"
 #include "pyutil.h"
+#include "GUIPythonWindowXML.h"
+#include "guilib\SkinInfo.h"
+#include "FileSystem\File.h"
+#include "utils\URIUtils.h"
+#include "listitem.h"
 
 using namespace std;
+
+#define ACTIVE_WINDOW g_windowManager.GetActiveWindow()
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,102 +38,307 @@ namespace PYXBMC
 {
 	PyObject* WindowXML_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
-		static const char *keywords[] = { "xmlFilename", "scriptPath",
-			"defaultSkin", "defaultRes", NULL };
-		char *cXMLFilename = NULL;
-		char *cScriptPath = NULL;
-		char *cDefaultSkin = NULL;
-		char *cDefaultRes = NULL;
+		WindowXML *self;
 
-		if (!PyArg_ParseTupleAndKeywords(args, kwds, (char*)"ss|ss",
-			(char**)keywords, &cXMLFilename, &cScriptPath, &cDefaultSkin, &cDefaultRes))
-			return NULL;
-
-		// Use Window_New to allocate the base Window structure
-		PyObject* emptyArgs = PyTuple_New(0);
-		PyObject* self = Window_Type.tp_new(type, emptyArgs, NULL);
-		Py_DECREF(emptyArgs);
-
+		self = (WindowXML*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
+		self->iWindowId = -1;
+		PyObject* pyOXMLname = NULL;
+		PyObject* pyOname = NULL;
+		PyObject* pyDName = NULL;
+		PyObject* pyRes = NULL;
 
-		// TODO: Load XML skin file when CGUIWindow XML loading is available
-		// Store XML filename and script path for later use
+		string strXMLname, strFallbackPath;
+		string strDefault = "Default";
+		string resolution = "720p";
 
-		return self;
+		if (!PyArg_ParseTuple(args, (char*)"OO|OO", &pyOXMLname, &pyOname, &pyDName, &pyRes)) return NULL;
+
+		PyXBMCGetUnicodeString(strXMLname, pyOXMLname);
+		PyXBMCGetUnicodeString(strFallbackPath, pyOname);
+		if (pyDName) PyXBMCGetUnicodeString(strDefault, pyDName);
+		if (pyRes) PyXBMCGetUnicodeString(resolution, pyRes);
+
+		RESOLUTION res = INVALID;
+		CStdString strSkinPath = g_SkinInfo.GetSkinPath(strXMLname, &res);
+
+		// Check to see if the XML file exists in current skin. If not use fallback path to find a skin for the script
+		if (!XFILE::CFile::Exists(strSkinPath))
+		{
+			// Check for the matching folder for the skin in the fallback skins folder
+			CStdString fallbackPath = URIUtils::AddFileToFolder(strFallbackPath, "resources");
+			fallbackPath = URIUtils::AddFileToFolder(fallbackPath, "skins");
+			CStdString basePath = URIUtils::AddFileToFolder(fallbackPath, URIUtils::GetFileName(g_SkinInfo.GetBaseDir()));
+			strSkinPath = g_SkinInfo.GetSkinPath(strXMLname, &res, basePath);
+			if (!XFILE::CFile::Exists(strSkinPath))
+			{
+				// Finally fallback to the DefaultSkin as it didn't exist in either the XBMC Skin folder or the fallback skin folder
+				CStdString basePath = URIUtils::AddFileToFolder(fallbackPath, strDefault);
+				// TODO: CSkinInfo::TranslateResolution() is not in the port's guilib\SkinInfo
+				//res = CSkinInfo::TranslateResolution(resolution, HDTV_720p);
+				CSkinInfo skinInfo;
+				strSkinPath = skinInfo.GetSkinPath(strXMLname, &res, basePath);
+				if (!XFILE::CFile::Exists(strSkinPath))
+				{
+					skinInfo.Load(basePath);
+					strSkinPath = skinInfo.GetSkinPath(strXMLname, &res, basePath);
+
+					if (!XFILE::CFile::Exists(strSkinPath))
+					{
+						CStdString error;
+						error.Format("XML file(%s) for window is missing", strSkinPath);
+						PyErr_SetString(PyExc_TypeError, error.c_str());
+						return NULL;
+					}
+				}
+			}
+		}
+		self->sFallBackPath = strFallbackPath;
+		self->sXMLFileName = strSkinPath;
+		self->bUsingXML = true;
+
+		// create new GUIWindow
+		if (!Window_CreateNewWindow((Window*)self, false))
+		{
+			// error is already set by Window_CreateNewWindow, just release the memory
+			Py_TYPE(self)->tp_free((PyObject*)self);
+			return NULL;
+		}
+		((CGUIWindow*)(self->pWindow))->SetCoordsRes(res);
+		return (PyObject*)self;
 	}
 
-	// addItem for WindowXML
-	PyDoc_STRVAR(addItem_xml__doc__,
-		"addItem(item[, position]) -- Add a new item to this Window List.\n");
-	PyObject* WindowXML_AddItem(Window *self, PyObject *args)
-	{
-		// TODO: Implement when CGUIWindowXML list support available
-		Py_RETURN_NONE;
-	}
-
-	// removeItem for WindowXML
+	// removeItem() method
 	PyDoc_STRVAR(removeItem_xml__doc__,
 		"removeItem(position) -- Removes a specified item based on position, from the Window List.\n");
-	PyObject* WindowXML_RemoveItem(Window *self, PyObject *args)
+
+	PyObject* WindowXML_RemoveItem(WindowXML *self, PyObject *args)
 	{
-		// TODO: Implement when CGUIWindowXML available
-		Py_RETURN_NONE;
+		if (!self->pWindow) return NULL;
+
+		int itemPosition;
+		if (!PyArg_ParseTuple(args, (char*)"i", &itemPosition)) return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		// Tells the window to remove the item at the specified position from the FileItem vector
+		PyXBMCGUILock();
+		pwx->RemoveItem(itemPosition);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// getCurrentListPosition
-	PyDoc_STRVAR(getCurrentListPosition__doc__,
-		"getCurrentListPosition() -- Gets the current position in the Window List.\n");
-	PyObject* WindowXML_GetCurrentListPosition(Window *self)
+	// addItem() method
+	PyDoc_STRVAR(addItem_xml__doc__,
+		"addItem(item[, position]) -- Add a new item to this Window List.\n");
+
+	PyObject* WindowXML_AddItem(WindowXML *self, PyObject *args)
 	{
-		// TODO: Implement when CGUIWindowXML available
-		return Py_BuildValue((char*)"i", -1);
+		if (!self->pWindow) return NULL;
+
+		PyObject *pObject;
+		int itemPosition = INT_MAX;
+		if (!PyArg_ParseTuple(args, (char*)"O|i", &pObject, &itemPosition)) return NULL;
+
+		string strText;
+		ListItem* pListItem = NULL;
+
+		if (ListItem_CheckExact(pObject))
+		{
+			// object is a listitem
+			pListItem = (ListItem*)pObject;
+			Py_INCREF(pListItem);
+		}
+		else
+		{
+			// object is probably a text item
+			if (!PyXBMCGetUnicodeString(strText, pObject, 1)) return NULL;
+			// object is a unicode string now, create a new ListItem
+			pListItem = ListItem_FromString(strText);
+		}
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		// Tells the window to add the item to FileItem vector
+		PyXBMCGUILock();
+		pwx->AddItem(pListItem->item, itemPosition);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// setCurrentListPosition
-	PyDoc_STRVAR(setCurrentListPosition__doc__,
-		"setCurrentListPosition(position) -- Set the current position in the Window List.\n");
-	PyObject* WindowXML_SetCurrentListPosition(Window *self, PyObject *args)
-	{
-		// TODO: Implement when CGUIWindowXML available
-		Py_RETURN_NONE;
-	}
+	// refreshList() method
+	/*PyDoc_STRVAR(refreshList__doc__,
+		"refreshList() -- Updates this Window List. (any new items will be shown once this command is ran.\n"
+		"\n"
+		"example:\n"
+		"  - self.refrestList()\n");*/
 
-	// getListItem
-	PyDoc_STRVAR(getListItem_xml__doc__,
-		"getListItem(position) -- Returns a given ListItem in this Window List.\n");
-	PyObject* WindowXML_GetListItem(Window *self, PyObject *args)
-	{
-		// TODO: Implement when CGUIWindowXML available
-		PyErr_SetString(PyExc_RuntimeError, "WindowXML list not implemented");
-		return NULL;
-	}
-
-	// getListSize
-	PyDoc_STRVAR(getListSize__doc__,
-		"getListSize() -- Returns the number of items in this Window List.\n");
-	PyObject* WindowXML_GetListSize(Window *self)
-	{
-		// TODO: Implement when CGUIWindowXML available
-		return Py_BuildValue((char*)"i", 0);
-	}
-
-	// clearList
+	// clearList() method
 	PyDoc_STRVAR(clearList__doc__,
 		"clearList() -- Clear the Window List.\n");
-	PyObject* WindowXML_ClearList(Window *self)
+
+	PyObject* WindowXML_ClearList(WindowXML *self, PyObject *args)
 	{
-		// TODO: Implement when CGUIWindowXML available
-		Py_RETURN_NONE;
+		if (!self->pWindow) return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		PyXBMCGUILock();
+		pwx->ClearList();
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// setCurrentListPosition() method
+	PyDoc_STRVAR(setCurrentListPosition__doc__,
+		"setCurrentListPosition(position) -- Set the current position in the Window List.\n");
+
+	PyObject* WindowXML_SetCurrentListPosition(WindowXML *self, PyObject *args)
+	{
+		if (!self->pWindow) return NULL;
+
+		int listPos = -1;
+		if (!PyArg_ParseTuple(args, (char*)"i", &listPos)) return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		PyXBMCGUILock();
+		pwx->SetCurrentListPosition(listPos);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// getCurrentListPosition() method
+	PyDoc_STRVAR(getCurrentListPosition__doc__,
+		"getCurrentListPosition() -- Gets the current position in the Window List.\n");
+
+	PyObject* WindowXML_GetCurrentListPosition(WindowXML *self, PyObject *args)
+	{
+		if (!self->pWindow) return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		PyXBMCGUILock();
+		int listPos = pwx->GetCurrentListPosition();
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_BuildValue((char*)"l", listPos);
+	}
+
+	// getListItem() method
+	PyDoc_STRVAR(getListItem_xml__doc__,
+		"getListItem(position) -- Returns a given ListItem in this Window List.\n");
+
+	PyObject* WindowXML_GetListItem(WindowXML *self, PyObject *args)
+	{
+		if (!self->pWindow) return NULL;
+
+		int listPos = -1;
+		if (!PyArg_ParseTuple(args, (char*)"i", &listPos)) return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		PyXBMCGUILock();
+		CFileItemPtr fi = pwx->GetListItem(listPos);
+
+		if (fi == NULL)
+		{
+			PyXBMCGUIUnlock();
+			PyErr_SetString(PyExc_TypeError, "Index out of range");
+			return NULL;
+		}
+
+		ListItem* sListItem = (ListItem*)ListItem_Type.tp_alloc(&ListItem_Type, 0);
+		sListItem->item = fi;
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(sListItem);
+		return (PyObject *)sListItem;
+	}
+
+	// getListSize() method
+	PyDoc_STRVAR(getListSize__doc__,
+		"getListSize() -- Returns the number of items in this Window List.\n");
+
+	PyObject* WindowXML_GetListSize(WindowXML *self, PyObject *args)
+	{
+		if (!self->pWindow) return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+
+		PyXBMCGUILock();
+		int listSize = pwx->GetListSize();
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_BuildValue((char*)"l", listSize);
+	}
+
+	// setProperty() method
+	PyDoc_STRVAR(setProperty__doc__,
+		"setProperty(key, value) -- Sets a container property, similar to an infolabel.\n"
+		"\n"
+		"key            : string - property name.\n"
+		"value          : string or unicode - value of property.\n"
+		"\n"
+		"*Note, Key is NOT case sensitive.\n"
+		"       You can use the above as keywords for arguments and skip certain optional arguments.\n"
+		"       Once you use a keyword, all following arguments require the keyword.\n"
+		"\n"
+		"example:\n"
+		"  - self.setProperty('Category', 'Newest')\n");
+
+	PyObject* WindowXML_SetProperty(WindowXML *self, PyObject *args, PyObject *kwds)
+	{
+		static const char *keywords[] = { "key", "value", NULL };
+		char *key = NULL;
+		PyObject *value = NULL;
+
+		if (!PyArg_ParseTupleAndKeywords(
+			args,
+			kwds,
+			(char*)"sO",
+			(char**)keywords,
+			&key,
+			&value))
+		{
+			return NULL;
+		}
+		if (!key || !value) return NULL;
+
+		CStdString uText;
+		if (!PyXBMCGetUnicodeString(uText, value, 1))
+			return NULL;
+
+		CGUIPythonWindowXML * pwx = (CGUIPythonWindowXML*)self->pWindow;
+		CStdString lowerKey = key;
+
+		PyXBMCGUILock();
+		pwx->SetProperty(lowerKey.ToLower(), uText.c_str());
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyMethodDef WindowXML_methods[] = {
 		{(char*)"addItem", (PyCFunction)WindowXML_AddItem, METH_VARARGS, addItem_xml__doc__},
 		{(char*)"removeItem", (PyCFunction)WindowXML_RemoveItem, METH_VARARGS, removeItem_xml__doc__},
-		{(char*)"getCurrentListPosition", (PyCFunction)WindowXML_GetCurrentListPosition, METH_NOARGS, getCurrentListPosition__doc__},
+		{(char*)"getCurrentListPosition", (PyCFunction)WindowXML_GetCurrentListPosition, METH_VARARGS, getCurrentListPosition__doc__},
 		{(char*)"setCurrentListPosition", (PyCFunction)WindowXML_SetCurrentListPosition, METH_VARARGS, setCurrentListPosition__doc__},
 		{(char*)"getListItem", (PyCFunction)WindowXML_GetListItem, METH_VARARGS, getListItem_xml__doc__},
-		{(char*)"getListSize", (PyCFunction)WindowXML_GetListSize, METH_NOARGS, getListSize__doc__},
-		{(char*)"clearList", (PyCFunction)WindowXML_ClearList, METH_NOARGS, clearList__doc__},
+		{(char*)"getListSize", (PyCFunction)WindowXML_GetListSize, METH_VARARGS, getListSize__doc__},
+		{(char*)"clearList", (PyCFunction)WindowXML_ClearList, METH_VARARGS, clearList__doc__},
+		{(char*)"setProperty", (PyCFunction)WindowXML_SetProperty, METH_VARARGS|METH_KEYWORDS, setProperty__doc__},
 		{NULL, NULL, 0, NULL}
 	};
 
@@ -143,7 +355,8 @@ namespace PYXBMC
 		PyXBMCInitializeTypeObject(&WindowXML_Type);
 
 		WindowXML_Type.tp_name = (char*)"xbmcgui.WindowXML";
-		WindowXML_Type.tp_basicsize = sizeof(Window);
+		WindowXML_Type.tp_basicsize = sizeof(WindowXML);
+		WindowXML_Type.tp_dealloc = (destructor)Window_Dealloc;
 		WindowXML_Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
 		WindowXML_Type.tp_doc = windowXML__doc__;
 		WindowXML_Type.tp_methods = WindowXML_methods;

@@ -8,7 +8,7 @@ This is a work in progress, still many features to bring over. Though getting mo
 - GUILib - Mostly ported now, still have some areas to finish
 - VideoPlayer/DVDPlayer
 - PAPlayer - Works well for flac and MP3 (more codecs coming)
-- Python 3 - Working well, but missing some of the modules (coming soon).
+- Python 3 - Working well (xbmc, xbmcgui incl. Window/controls, Player, PlayList, ListItem, InfoTags). xbmcplugin and plugin settings still to come.
 
 Usable but many features still need reimplementation or improvements.
 

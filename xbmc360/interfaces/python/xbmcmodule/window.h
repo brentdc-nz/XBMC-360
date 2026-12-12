@@ -23,10 +23,44 @@
 #include "Python.h"
 #include "control.h"
 #include "action.h"
+#include "GUIPythonWindow.h"
+#include "GUIPythonWindowXML.h"
+#include "GUIPythonWindowDialog.h"
+#include "GUIPythonWindowXMLDialog.h"
+#include <string>
 #include <vector>
+
+// TODO: xbmc4xbox defines these in guilib\Key.h ("WINDOW_ID's from 13000 to 13099 reserved for
+// Python"). The port's Key.h only has the comment, so define them here until it is added there.
+#ifndef WINDOW_PYTHON_START
+#define WINDOW_PYTHON_START 13000
+#define WINDOW_PYTHON_END 13099
+#endif
 
 #define Window_Check(op) PyObject_TypeCheck(op, &PYXBMC::Window_Type)
 #define Window_CheckExact(op) (Py_TYPE(op) == &PYXBMC::Window_Type)
+
+#define WindowXML_Check(op) PyObject_TypeCheck(op, &PYXBMC::WindowXML_Type)
+#define WindowXML_CheckExact(op) (Py_TYPE(op) == &PYXBMC::WindowXML_Type)
+
+#define WindowDialog_Check(op) PyObject_TypeCheck(op, &PYXBMC::WindowDialog_Type)
+#define WindowDialog_CheckExact(op) (Py_TYPE(op) == &PYXBMC::WindowDialog_Type)
+
+#define WindowXMLDialog_Check(op) PyObject_TypeCheck(op, &PYXBMC::WindowXMLDialog_Type)
+#define WindowXMLDialog_CheckExact(op) (Py_TYPE(op) == &PYXBMC::WindowXMLDialog_Type)
+
+#define PyObject_HEAD_XBMC_WINDOW   \
+	PyObject_HEAD \
+	int iWindowId; \
+	int iOldWindowId; \
+	int iCurrentControlId; \
+	bool bIsPythonWindow; \
+	bool bModal; \
+	bool bUsingXML; \
+	std::string sXMLFileName; \
+	std::string sFallBackPath; \
+	CGUIWindow* pWindow; \
+	std::vector<Control*> vecControls;
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,21 +69,23 @@ extern "C" {
 namespace PYXBMC
 {
 	typedef struct {
-		PyObject_HEAD
-		int iWindowId;
-		int iOldWindowId;
-		int iCurrentControlId;
-		bool bModal;
-		bool bIsPythonWindow;
-		std::vector<Control*> vecControls;
-		// TODO: Add CGUIWindow* pWindow when GUI subsystem available
+		PyObject_HEAD_XBMC_WINDOW
 	} Window;
 
+	// xbmc4xbox declares WindowDialog in dialog.h; the port keeps the WindowDialog type in window.h
+	typedef struct {
+		PyObject_HEAD_XBMC_WINDOW
+	} WindowDialog;
+
+	extern PyMethodDef Window_methods[];
 	extern PyTypeObject Window_Type;
 	extern PyTypeObject WindowDialog_Type;
 
 	void initWindow_Type();
 	void initWindowDialog_Type();
+
+	bool Window_CreateNewWindow(Window* pWindow, bool bAsDialog);
+	void Window_Dealloc(Window* self);
 }
 
 #ifdef __cplusplus

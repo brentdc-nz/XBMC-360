@@ -20,6 +20,7 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIProgressControl.h"
 
 using namespace std;
 
@@ -31,16 +32,14 @@ namespace PYXBMC
 {
 	PyObject* ControlProgress_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
-		ControlProgress *self;
-		static const char *keywords[] = { "x", "y", "width", "height",
-			"texturebg", "textureleft", "texturemid", "textureright",
-			"textureoverlay", NULL };
+		static char *keywords[] = { "x", "y", "width", "height", "texturebg", "textureleft", "texturemid", "textureright", "textureoverlay", NULL };
 
+		ControlProgress *self;
 		char *cTextureBg = NULL;
 		char *cTextureLeft = NULL;
-		char *cTextureMid = NULL;
-		char *cTextureRight = NULL;
-		char *cTextureOverlay = NULL;
+		char *cTextureMid  = NULL;
+		char *cTextureRight  = NULL;
+		char *cTextureOverLay  = NULL;
 
 		self = (ControlProgress*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
@@ -50,30 +49,34 @@ namespace PYXBMC
 		new(&self->strTextureBg) string();
 		new(&self->strTextureOverlay) string();
 
-		self->aspectRatio = 0;
-		self->colorDiffuse = 0;
-
-		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiii|sssss", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
-			&cTextureBg, &cTextureLeft, &cTextureMid, &cTextureRight, &cTextureOverlay))
+		// parse arguments to constructor
+		if (!PyArg_ParseTupleAndKeywords(args, kwds,
+			(char*)"llll|sssss",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
+			&cTextureBg,
+			&cTextureLeft,
+			&cTextureMid,
+			&cTextureRight,
+			&cTextureOverLay))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
 			return NULL;
 		}
 
-		self->strTextureBg = cTextureBg ? cTextureBg :
-			PyXBMCGetDefaultImage((char*)"progress", (char*)"texturebg", (char*)"progress_back.png");
-		self->strTextureLeft = cTextureLeft ? cTextureLeft :
-			PyXBMCGetDefaultImage((char*)"progress", (char*)"lefttexture", (char*)"progress_left.png");
-		self->strTextureMid = cTextureMid ? cTextureMid :
-			PyXBMCGetDefaultImage((char*)"progress", (char*)"midtexture", (char*)"progress_mid.png");
-		self->strTextureRight = cTextureRight ? cTextureRight :
-			PyXBMCGetDefaultImage((char*)"progress", (char*)"righttexture", (char*)"progress_right.png");
-		self->strTextureOverlay = cTextureOverlay ? cTextureOverlay :
-			PyXBMCGetDefaultImage((char*)"progress", (char*)"overlaytexture", (char*)"progress_over.png");
+		// if texture is supplied use it, else get default ones
+		self->strTextureBg = cTextureBg ? cTextureBg : PyXBMCGetDefaultImage((char*)"progress", (char*)"texturebg", (char*)"progress_back.png");
+		self->strTextureLeft = cTextureLeft ? cTextureLeft : PyXBMCGetDefaultImage((char*)"progress", (char*)"lefttexture", (char*)"progress_left.png");
+		self->strTextureMid = cTextureMid ? cTextureMid : PyXBMCGetDefaultImage((char*)"progress", (char*)"midtexture", (char*)"progress_mid.png");
+		self->strTextureRight = cTextureRight ? cTextureRight : PyXBMCGetDefaultImage((char*)"progress", (char*)"righttexture", (char*)"progress_right.png");
+		self->strTextureOverlay = cTextureOverLay ? cTextureOverLay : PyXBMCGetDefaultImage((char*)"progress", (char*)"overlaytexture", (char*)"progress_over.png");
 
-		self->pGUIControl = NULL;
+		//if (cColorDiffuse) sscanf(cColorDiffuse, "%x", &self->colorDiffuse);
+		//else self->colorDiffuse = 0;
+
 		return (PyObject*)self;
 	}
 
@@ -87,27 +90,52 @@ namespace PYXBMC
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	CGUIControl* ControlProgress_Create(ControlProgress* pControl)
+	{
+		pControl->pGUIControl = new CGUIProgressControl(pControl->iParentId, pControl->iControlId,(float)pControl->dwPosX, (float)pControl->dwPosY,
+			(float)pControl->dwWidth,(float)pControl->dwHeight,
+			(CStdString)pControl->strTextureBg,(CStdString)pControl->strTextureLeft,
+			(CStdString)pControl->strTextureMid,(CStdString)pControl->strTextureRight,
+			(CStdString)pControl->strTextureOverlay);
+
+		if (pControl->pGUIControl && pControl->colorDiffuse)
+			((CGUIProgressControl *)pControl->pGUIControl)->SetColorDiffuse(pControl->colorDiffuse);
+
+		return pControl->pGUIControl;
+	}
+
 	PyDoc_STRVAR(setPercent__doc__,
 		"setPercent(percent) -- Sets the percentage of the progressbar to show.\n");
+
 	PyObject* ControlProgress_SetPercent(ControlProgress *self, PyObject *args)
 	{
 		float fPercent = 0;
 		if (!PyArg_ParseTuple(args, (char*)"f", &fPercent)) return NULL;
-		// TODO: Set percent on GUI control when available
-		Py_RETURN_NONE;
+
+		if (self->pGUIControl)
+			((CGUIProgressControl*)self->pGUIControl)->SetPercentage(fPercent);
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyDoc_STRVAR(getPercent__doc__,
 		"getPercent() -- Returns a float of the percent of the progress.\n");
-	PyObject* ControlProgress_GetPercent(ControlProgress *self)
+
+	PyObject* ControlProgress_GetPercent(ControlProgress *self, PyObject *args)
 	{
-		// TODO: Get percent from GUI control when available
+		float fPercent;
+		if (self->pGUIControl)
+		{
+			fPercent = ((CGUIProgressControl*)self->pGUIControl)->GetPercentage();
+			return Py_BuildValue((char*)"f", fPercent);
+		}
 		return Py_BuildValue((char*)"f", 0.0f);
 	}
 
 	PyMethodDef ControlProgress_methods[] = {
 		{(char*)"setPercent", (PyCFunction)ControlProgress_SetPercent, METH_VARARGS, setPercent__doc__},
-		{(char*)"getPercent", (PyCFunction)ControlProgress_GetPercent, METH_NOARGS, getPercent__doc__},
+		{(char*)"getPercent", (PyCFunction)ControlProgress_GetPercent, METH_VARARGS, getPercent__doc__},
 		{NULL, NULL, 0, NULL}
 	};
 

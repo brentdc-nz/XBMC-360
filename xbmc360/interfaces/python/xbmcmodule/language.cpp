@@ -20,6 +20,9 @@
 
 #include "language.h"
 #include "pyutil.h"
+#include "guilib\LocalizeStrings.h"
+#include "GUISettings.h"
+#include "utils\URIUtils.h"
 
 using namespace std;
 
@@ -36,13 +39,11 @@ namespace PYXBMC
 		self = (Language*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
 
-		new(&self->strScriptPath) string();
-		new(&self->strDefaultLanguage) string();
-
 		static const char *keywords[] = { "scriptPath", "defaultLanguage", NULL };
 		char *cScriptPath = NULL;
 		char *cDefaultLanguage = NULL;
 
+		// parse arguments
 		if (!PyArg_ParseTupleAndKeywords(
 			args,
 			kwds,
@@ -54,21 +55,32 @@ namespace PYXBMC
 		{
 			Py_DECREF(self);
 			return NULL;
-		}
+		};
+		self->pLanguage = new CLocalizeStrings();
 
-		self->strScriptPath = cScriptPath ? cScriptPath : "";
-		self->strDefaultLanguage = cDefaultLanguage ? cDefaultLanguage : "English";
+		CStdString languagePath = cScriptPath;
+		if (URIUtils::IsPlugin(languagePath))
+			languagePath.Replace("plugin://", "special://home/plugins/");
 
-		// TODO: Load language strings from scriptPath/resources/language/<lang>/strings.xml
-		// Requires CLocalizeStrings and URIUtils
+		// Path where the language strings reside
+		URIUtils::AddFileToFolder(languagePath, "resources", languagePath);
+		URIUtils::AddFileToFolder(languagePath, "language", languagePath);
+		URIUtils::AddSlashAtEnd(languagePath);
+
+		// Load language strings
+		self->pLanguage->Clear();
+		self->pLanguage->Load(languagePath, g_guiSettings.GetString("locale.language"));
 
 		return (PyObject*)self;
 	}
 
 	void Language_Dealloc(Language* self)
 	{
-		self->strScriptPath.~string();
-		self->strDefaultLanguage.~string();
+		if (self->pLanguage)
+		{
+			self->pLanguage->Clear();
+			delete self->pLanguage;
+		}
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
@@ -89,9 +101,10 @@ namespace PYXBMC
 			return NULL;
 		}
 
-		// TODO: implement via CLocalizeStrings - return localized string for id
-		// For now return empty string
-		return PyUnicode_FromString("");
+		CStdString unicodeLabel = self->pLanguage->Get(id);
+		if (unicodeLabel.IsEmpty())
+			unicodeLabel = g_localizeStrings.Get(id);
+		return Py_BuildValue((char*)"s", unicodeLabel.c_str());
 	}
 
 	PyMethodDef Language_methods[] = {

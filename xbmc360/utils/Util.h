@@ -29,6 +29,7 @@ public:
 
 	static bool GetParentPath(const CStdString& strPath, CStdString& strParent);
 	static bool HasSlashAtEnd(const CStdString& strFile);
+	static CStdString ValidatePath(const CStdString &path, bool bFixDoubleSlashes = false);
 	static void AddSlashAtEnd(CStdString& strFolder);
 	static const CStdString GetExtension(const CStdString& strFileName);
 	static void GetExtension(const CStdString& strFile, CStdString& strExtension);

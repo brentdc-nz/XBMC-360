@@ -21,8 +21,16 @@
 #include "pyplaylist.h"
 #include "pyutil.h"
 #include "listitem.h"
+#include "PlayListPlayer.h"
+#include "playlists\PlayList.h"
+#include "playlists\PlayListFactory.h"
+#include "utils\URIUtils.h"
+#include "video\VideoInfoTag.h"
+
+#include <memory>
 
 using namespace std;
+using namespace PLAYLIST;
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,21 +44,15 @@ namespace PYXBMC
 	PyObject* PlayListItem_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
 		PlayListItem *self;
-
 		self = (PlayListItem*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
-		new(&self->strPath) string();
-		new(&self->strDescription) string();
-
-		self->lDuration = 0;
-
+		new(&self->item) CFileItemPtr(new CFileItem());
 		return (PyObject*)self;
 	}
 
 	void PlayListItem_Dealloc(PlayListItem* self)
 	{
-		self->strPath.~string();
-		self->strDescription.~string();
+		self->item.reset();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
@@ -59,7 +61,7 @@ namespace PYXBMC
 
 	PyObject* PlayListItem_GetDescription(PlayListItem *self, PyObject *key)
 	{
-		return Py_BuildValue((char*)"s", self->strDescription.c_str());
+		return Py_BuildValue((char*)"s", self->item->GetLabel().c_str());
 	}
 
 	PyDoc_STRVAR(getDuration__doc__,
@@ -67,7 +69,11 @@ namespace PYXBMC
 
 	PyObject* PlayListItem_GetDuration(PlayListItem *self, PyObject *key)
 	{
-		return Py_BuildValue((char*)"l", self->lDuration);
+		if (self->item->LoadMusicTag())
+			return Py_BuildValue((char*)"l", self->item->GetMusicInfoTag()->GetDuration());
+		if (self->item->HasVideoInfoTag())
+			return Py_BuildValue((char*)"s", self->item->GetVideoInfoTag()->m_strRuntime.c_str());
+		return Py_BuildValue((char*)"l", 0);
 	}
 
 	PyDoc_STRVAR(getFilename__doc__,
@@ -75,7 +81,7 @@ namespace PYXBMC
 
 	PyObject* PlayListItem_GetFileName(PlayListItem *self, PyObject *key)
 	{
-		return Py_BuildValue((char*)"s", self->strPath.c_str());
+		return Py_BuildValue((char*)"s", self->item->GetPath().c_str());
 	}
 
 /* PlayList Functions */
@@ -84,28 +90,25 @@ namespace PYXBMC
 	{
 		int iNr;
 		PlayList *self;
-		if (!PyArg_ParseTuple(args, (char*)"i", &iNr)) return NULL;
-
+		if (!PyArg_ParseTuple(args, (char*)"i", &iNr))  return NULL;
 		self = (PlayList*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
-		new(&self->vecItems) vector<string>();
 
 		// Validate playlist type (0=music, 1=video)
-		if (iNr != 0 && iNr != 1)
+		if (iNr != PLAYLIST_MUSIC &&
+			iNr != PLAYLIST_VIDEO)
 		{
 			PyErr_SetString(PyExc_ValueError, "PlayList does not exist");
 			Py_DECREF(self);
 			return NULL;
 		}
-
+		self->pPlayList = &g_playlistPlayer.GetPlaylist(iNr);
 		self->iPlayList = iNr;
-
 		return (PyObject*)self;
 	}
 
 	void PlayList_Dealloc(PlayList* self)
 	{
-		self->vecItems.~vector();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
@@ -131,15 +134,28 @@ namespace PYXBMC
 			return NULL;
 		}
 
-		string strUrl;
+		CStdString strUrl = "";
 		if (!PyXBMCGetUnicodeString(strUrl, pObjectUrl)) return NULL;
+		if (pObjectListItem != NULL && !ListItem_CheckExact(pObjectListItem))
+		{
+			PyErr_SetString(PyExc_TypeError, "Object should be of type ListItem!");
+			return NULL;
+		}
 
-		// TODO: Use actual PlayList subsystem when available
-		if (iPos < 0 || iPos >= (int)self->vecItems.size())
-			self->vecItems.push_back(strUrl);
+		CFileItemList items;
+		if (pObjectListItem != NULL && ListItem_CheckExact(pObjectListItem))
+		{
+			ListItem* pListItem = (ListItem*)pObjectListItem;
+			pListItem->item->SetPath(strUrl);
+			items.Add(pListItem->item);
+		}
 		else
-			self->vecItems.insert(self->vecItems.begin() + iPos, strUrl);
-
+		{
+			CFileItemPtr item(new CFileItem(strUrl, false));
+			item->SetLabel(strUrl);
+			items.Add(item);
+		}
+		self->pPlayList->Insert(items, iPos);
 		Py_RETURN_NONE;
 	}
 
@@ -153,11 +169,34 @@ namespace PYXBMC
 	PyObject* PlayList_Load(PlayList *self, PyObject *args)
 	{
 		char* cFileName = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"s", &cFileName)) return NULL;
-
-		// TODO: Implement playlist file loading when PlayListFactory is available
-		PyErr_SetString(PyExc_NotImplementedError, "PlayList.load() not yet implemented");
-		return NULL;
+		if (!PyArg_ParseTuple(args, (char*)"s", &cFileName))  return NULL;
+		CFileItem item(cFileName);
+		item.SetPath(cFileName);
+		if (item.IsPlayList())
+		{
+			auto_ptr<CPlayList> pPlayList (CPlayListFactory::Create(item));
+			if ( NULL != pPlayList.get())
+			{
+				if (!pPlayList->Load(item.GetPath()))
+				{
+					return Py_BuildValue((char*)"b", false);
+				}
+				g_playlistPlayer.ClearPlaylist(self->iPlayList);
+				for (int i=0; i < (int)pPlayList->size(); ++i)
+				{
+					CFileItemPtr playListItem =(*pPlayList)[i];
+					if (playListItem->GetLabel().IsEmpty())
+						playListItem->SetLabel(URIUtils::GetFileName(playListItem->GetPath()));
+					self->pPlayList->Add(playListItem);
+				}
+			}
+		}
+		else
+		{
+			PyErr_SetString(PyExc_ValueError, "Not a valid playlist");
+			return NULL;
+		}
+		return Py_BuildValue((char*)"b", true);
 	}
 
 	PyDoc_STRVAR(remove__doc__,
@@ -166,17 +205,8 @@ namespace PYXBMC
 	PyObject* PlayList_Remove(PlayList *self, PyObject *args)
 	{
 		char *cFileName = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"s", &cFileName)) return NULL;
-
-		for (auto it = self->vecItems.begin(); it != self->vecItems.end(); ++it)
-		{
-			if (*it == cFileName)
-			{
-				self->vecItems.erase(it);
-				break;
-			}
-		}
-
+		if (!PyArg_ParseTuple(args, (char*)"s", &cFileName))  return NULL;
+		self->pPlayList->Remove(cFileName);
 		Py_RETURN_NONE;
 	}
 
@@ -185,7 +215,7 @@ namespace PYXBMC
 
 	PyObject* PlayList_Clear(PlayList *self, PyObject *args)
 	{
-		self->vecItems.clear();
+		self->pPlayList->Clear();
 		Py_RETURN_NONE;
 	}
 
@@ -194,7 +224,7 @@ namespace PYXBMC
 
 	PyObject* PlayList_Shuffle(PlayList *self, PyObject *args)
 	{
-		// TODO: Implement shuffle
+		self->pPlayList->Shuffle();
 		Py_RETURN_NONE;
 	}
 
@@ -203,7 +233,7 @@ namespace PYXBMC
 
 	PyObject* PlayList_UnShuffle(PlayList *self, PyObject *args)
 	{
-		// TODO: Implement unshuffle
+		self->pPlayList->UnShuffle();
 		Py_RETURN_NONE;
 	}
 
@@ -212,18 +242,18 @@ namespace PYXBMC
 
 	PyObject* PlayList_Size(PlayList *self, PyObject *key)
 	{
-		return Py_BuildValue((char*)"i", (int)self->vecItems.size());
+		return Py_BuildValue((char*)"i", self->pPlayList->size());
 	}
 
 	Py_ssize_t PlayList_Length(PyObject *self)
 	{
-		return (Py_ssize_t)((PlayList*)self)->vecItems.size();
+		return ((PlayList*)self)->pPlayList->size();
 	}
 
 	PyObject* PlayList_GetItem(PyObject *self, PyObject *pAttr)
 	{
 		long pos = -1;
-		int iPlayListSize = (int)((PlayList*)self)->vecItems.size();
+		int iPlayListSize = ((PlayList*)self)->pPlayList->size();
 
 		if (PyLong_Check(pAttr))
 		{
@@ -245,13 +275,10 @@ namespace PYXBMC
 
 		PlayListItem* item = (PlayListItem*)PlayListItem_Type.tp_alloc(&PlayListItem_Type, 0);
 		if (!item) return NULL;
-		new(&item->strPath) string();
-		new(&item->strDescription) string();
+		new(&item->item) CFileItemPtr();
 
-		item->strPath = ((PlayList*)self)->vecItems[pos];
-		item->strDescription = item->strPath;
-		item->lDuration = 0;
-
+		CPlayList* p = ((PlayList*)self)->pPlayList;
+		item->item = (*p)[pos];
 		return (PyObject*)item;
 	}
 
@@ -260,8 +287,7 @@ namespace PYXBMC
 
 	PyObject* PlayList_GetPosition(PlayList *self, PyObject *key)
 	{
-		// TODO: Return actual position from playlist player
-		return Py_BuildValue((char*)"i", 0);
+		return Py_BuildValue((char*)"i", g_playlistPlayer.GetCurrentSong());
 	}
 
 	PyMethodDef PlayListItem_methods[] = {
@@ -272,9 +298,9 @@ namespace PYXBMC
 	};
 
 	PyMappingMethods Playlist_as_mapping = {
-		PlayList_Length,     /* mp_length */
-		PlayList_GetItem,   /* mp_subscript */
-		0,                  /* mp_ass_subscript */
+		(lenfunc)PlayList_Length,     /* mp_length */
+		(binaryfunc)PlayList_GetItem, /* mp_subscript */
+		0,                            /* mp_ass_subscript */
 	};
 
 	PyMethodDef PlayList_methods[] = {

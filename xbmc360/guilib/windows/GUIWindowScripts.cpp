@@ -155,6 +155,7 @@ bool CGUIWindowScripts::GetDirectory(const CStdString& strDirectory, CFileItemLi
 	for (int i = 0; i < items.Size(); i++)
 	{
 		CFileItemPtr item = items[i];
+
 		if (item->m_bIsFolder && !item->IsParentFolder() && !item->m_bIsShareOrDrive && !item->GetLabel().Left(1).Equals("."))
 		{
 			// Folder item - let's check for a default.py file, and flatten if we have one
@@ -170,6 +171,7 @@ bool CGUIWindowScripts::GetDirectory(const CStdString& strDirectory, CFileItemLi
 				item->SetLabelPreformated(true);
 			}
 		}
+
 		if (item->GetLabel().Equals("autoexec.py") || (item->GetLabel().Left(1).Equals(".") && !item->IsParentFolder()))
 		{
 			items.Remove(i);

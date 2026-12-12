@@ -20,7 +20,6 @@
 
 // xbmc Python module for XBMC-360
 // Provides core scripting functions: log, sleep, translatePath, etc.
-// Functions not yet ported are stubbed with TODO markers.
 
 #include "Python.h"
 #include "utils/log.h"
@@ -34,6 +33,19 @@
 #include "PythonSettings.h"
 #include "PlayListPlayer.h"
 #include "cores/PlayerCoreFactory.h"
+#include "interfaces\python\XBPython.h"
+#include "Application.h"
+#include "ApplicationMessenger.h"
+#include "GUISettings.h"
+#include "LangInfo.h"
+#include "utils\Util.h"
+#include "utils\URIUtils.h"
+#include "filesystem\File.h"
+#include "filesystem\SpecialProtocol.h"
+#include "guilib\GUIWindowManager.h"
+#include "guilib\GUIInfoManager.h"
+#include "guilib\GUIAudioManager.h"
+#include "guilib\LocalizeStrings.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -77,11 +89,16 @@ static PyObject* XBMC_Sleep(PyObject* self, PyObject* args)
 	Sleep(iTime);
 	Py_END_ALLOW_THREADS
 
+	// Python 3 only runs Py_AddPendingCall() callbacks on the interpreter's
+	// main (app) thread, so scripts' callbacks (onAction, onPlayBack*, ...) are
+	// run from here on the script thread - most scripts loop on sleep()
+	g_pythonParser.MakePendingCalls();
+
 	Py_RETURN_NONE;
 }
 
 // =========================================================================
-// xbmc.executescript(script) - TODO: execute a python script
+// xbmc.executescript(script) - execute a python script
 // =========================================================================
 static PyObject* XBMC_ExecuteScript(PyObject* self, PyObject* args)
 {
@@ -89,13 +106,14 @@ static PyObject* XBMC_ExecuteScript(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "s", &cLine))
 		return NULL;
 
-	// TODO: implement via ApplicationMessenger
-	CLog::Log(LOGWARNING, "Python: xbmc.executescript() not yet implemented");
+	ThreadMessage tMsg = {TMSG_EXECUTE_SCRIPT};
+	tMsg.strParam = cLine;
+	g_application.getApplicationMessenger().SendMessage(tMsg);
 	Py_RETURN_NONE;
 }
 
 // =========================================================================
-// xbmc.executebuiltin(function) - TODO: execute a built-in function
+// xbmc.executebuiltin(function) - execute a built-in function
 // =========================================================================
 static PyObject* XBMC_ExecuteBuiltIn(PyObject* self, PyObject* args)
 {
@@ -103,13 +121,12 @@ static PyObject* XBMC_ExecuteBuiltIn(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "s", &cLine))
 		return NULL;
 
-	// TODO: implement via ApplicationMessenger / Builtins
-	CLog::Log(LOGWARNING, "Python: xbmc.executebuiltin('%s') not yet implemented", cLine);
+	g_application.getApplicationMessenger().ExecBuiltIn(cLine);
 	Py_RETURN_NONE;
 }
 
 // =========================================================================
-// xbmc.getLocalizedString(id) - TODO: get localized string
+// xbmc.getLocalizedString(id) - get localized string
 // =========================================================================
 static PyObject* XBMC_GetLocalizedString(PyObject* self, PyObject* args)
 {
@@ -117,49 +134,52 @@ static PyObject* XBMC_GetLocalizedString(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "i", &iId))
 		return NULL;
 
-	// TODO: implement via g_localizeStrings.Get(iId)
-	CLog::Log(LOGDEBUG, "Python: xbmc.getLocalizedString(%d) - stub", iId);
-	return PyUnicode_FromString("");
+	CStdString unicodeLabel;
+	if (iId >= 30000 && iId <= 30999)
+		unicodeLabel = g_localizeStringsTemp.Get(iId);
+	else if (iId >= 32000 && iId <= 32999)
+		unicodeLabel = g_localizeStringsTemp.Get(iId);
+	else
+		unicodeLabel = g_localizeStrings.Get(iId);
+	return Py_BuildValue((char*)"s", unicodeLabel.c_str());
 }
 
 // =========================================================================
-// xbmc.getSkinDir() - TODO: return current skin directory name
+// xbmc.getSkinDir() - return current skin directory name
 // =========================================================================
 static PyObject* XBMC_GetSkinDir(PyObject* self, PyObject* args)
 {
-	// TODO: implement via g_guiSettings.GetString("lookandfeel.skin")
-	return PyUnicode_FromString("Project Mayhem III");
+	return PyUnicode_FromString(g_guiSettings.GetString("lookandfeel.skin").c_str());
 }
 
 // =========================================================================
-// xbmc.getLanguage() - TODO: return current language
+// xbmc.getLanguage() - return current language
 // =========================================================================
 static PyObject* XBMC_GetLanguage(PyObject* self, PyObject* args)
 {
-	// TODO: implement via g_guiSettings
-	return PyUnicode_FromString("English");
+	return PyUnicode_FromString(g_guiSettings.GetString("locale.language").c_str());
 }
 
 // =========================================================================
-// xbmc.getIPAddress() - TODO: return IP address
+// xbmc.getIPAddress() - return IP address
 // =========================================================================
 static PyObject* XBMC_GetIPAddress(PyObject* self, PyObject* args)
 {
-	// TODO: implement via network manager
-	return PyUnicode_FromString("0.0.0.0");
+	return PyUnicode_FromString(g_application.getNetwork().m_networkinfo.ip);
 }
 
 // =========================================================================
-// xbmc.getFreeMem() - TODO: return free memory in MB
+// xbmc.getFreeMem() - return free memory in MB
 // =========================================================================
 static PyObject* XBMC_GetFreeMem(PyObject* self, PyObject* args)
 {
-	// TODO: implement via GlobalMemoryStatus or Xbox 360 equivalent
-	return PyLong_FromLong(0);
+	MEMORYSTATUS stat;
+	GlobalMemoryStatus(&stat);
+	return PyLong_FromLong(stat.dwAvailPhys / (1024 * 1024));
 }
 
 // =========================================================================
-// xbmc.getInfoLabel(infotag) - TODO: return info label value
+// xbmc.getInfoLabel(infotag) - return info label value
 // =========================================================================
 static PyObject* XBMC_GetInfoLabel(PyObject* self, PyObject* args)
 {
@@ -167,13 +187,12 @@ static PyObject* XBMC_GetInfoLabel(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "s", &cLine))
 		return NULL;
 
-	// TODO: implement via g_infoManager.GetLabel()
-	CLog::Log(LOGDEBUG, "Python: xbmc.getInfoLabel('%s') - stub", cLine);
-	return PyUnicode_FromString("");
+	int ret = g_infoManager.TranslateString(cLine);
+	return Py_BuildValue((char*)"s", g_infoManager.GetLabel(ret).c_str());
 }
 
 // =========================================================================
-// xbmc.getInfoImage(infotag) - TODO: return info image path
+// xbmc.getInfoImage(infotag) - return info image path
 // =========================================================================
 static PyObject* XBMC_GetInfoImage(PyObject* self, PyObject* args)
 {
@@ -181,12 +200,12 @@ static PyObject* XBMC_GetInfoImage(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "s", &cLine))
 		return NULL;
 
-	// TODO: implement via g_infoManager.GetImage()
-	return PyUnicode_FromString("");
+	int ret = g_infoManager.TranslateString(cLine);
+	return Py_BuildValue((char*)"s", g_infoManager.GetImage(ret, WINDOW_INVALID).c_str());
 }
 
 // =========================================================================
-// xbmc.getCondVisibility(condition) - TODO: evaluate visibility condition
+// xbmc.getCondVisibility(condition) - evaluate visibility condition
 // =========================================================================
 static PyObject* XBMC_GetCondVisibility(PyObject* self, PyObject* args)
 {
@@ -194,48 +213,62 @@ static PyObject* XBMC_GetCondVisibility(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "s", &cLine))
 		return NULL;
 
-	// TODO: implement via g_infoManager.GetBool()
-	Py_RETURN_FALSE;
+	PyXBMCGUILock();
+	int id = g_windowManager.GetTopMostModalDialogID();
+	if (id == WINDOW_INVALID) id = g_windowManager.GetActiveWindow();
+	PyXBMCGUIUnlock();
+	int ret = g_infoManager.TranslateString(cLine);
+	return Py_BuildValue((char*)"b", (char)g_infoManager.GetBool(ret, id));
 }
 
 // =========================================================================
-// xbmc.translatePath(path) - TODO: translate special:// paths
+// xbmc.translatePath(path) - translate special:// paths
 // =========================================================================
 static PyObject* XBMC_TranslatePath(PyObject* self, PyObject* args)
 {
-	char* cLine = NULL;
-	if (!PyArg_ParseTuple(args, "s", &cLine))
+	PyObject* pObjectText;
+	if (!PyArg_ParseTuple(args, "O", &pObjectText))
 		return NULL;
 
-	// TODO: implement via CSpecialProtocol::TranslatePath
-	// For now just return the input path unchanged
-	return PyUnicode_FromString(cLine);
+	CStdString strText;
+	if (!PyXBMCGetUnicodeString(strText, pObjectText, 1))
+		return NULL;
+
+	CStdString strPath;
+	if (URIUtils::IsDOSPath(strText))
+		strText = CSpecialProtocol::ReplaceOldPath(strText, 0);
+	if (URIUtils::IsPlugin(strText))
+		strText.Replace("plugin://", "special://home/plugins/");
+	strPath = CSpecialProtocol::TranslatePath(strText);
+	return Py_BuildValue((char*)"s", strPath.c_str());
 }
 
 // =========================================================================
-// xbmc.validatePath(path) - TODO: validate/normalize path
+// xbmc.validatePath(path) - validate/normalize path
 // =========================================================================
 static PyObject* XBMC_ValidatePath(PyObject* self, PyObject* args)
 {
-	char* cLine = NULL;
-	if (!PyArg_ParseTuple(args, "s", &cLine))
+	PyObject* pObjectText;
+	if (!PyArg_ParseTuple(args, "O", &pObjectText))
 		return NULL;
 
-	// TODO: implement path validation
-	return PyUnicode_FromString(cLine);
+	CStdString strText;
+	if (!PyXBMCGetUnicodeString(strText, pObjectText, 1))
+		return NULL;
+
+	return Py_BuildValue((char*)"s", CUtil::ValidatePath(strText, true).c_str());
 }
 
 // =========================================================================
-// xbmc.getGlobalIdleTime() - TODO: return idle time in seconds
+// xbmc.getGlobalIdleTime() - return idle time in seconds
 // =========================================================================
 static PyObject* XBMC_GetGlobalIdleTime(PyObject* self, PyObject* args)
 {
-	// TODO: implement
-	return PyLong_FromLong(0);
+	return PyLong_FromLong(g_application.GlobalIdleTime());
 }
 
 // =========================================================================
-// xbmc.playSFX(filename) - TODO: play sound effect
+// xbmc.playSFX(filename) - play sound effect
 // =========================================================================
 static PyObject* XBMC_PlaySFX(PyObject* self, PyObject* args)
 {
@@ -243,13 +276,13 @@ static PyObject* XBMC_PlaySFX(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "s", &cFile))
 		return NULL;
 
-	// TODO: implement via CGUIAudioManager
-	CLog::Log(LOGDEBUG, "Python: xbmc.playSFX('%s') - stub", cFile);
+	if (XFILE::CFile::Exists(cFile))
+		g_audioManager.PlayPythonSound(cFile);
 	Py_RETURN_NONE;
 }
 
 // =========================================================================
-// xbmc.enableNavSounds(enable) - TODO: enable/disable nav sounds
+// xbmc.enableNavSounds(enable) - enable/disable nav sounds
 // =========================================================================
 static PyObject* XBMC_EnableNavSounds(PyObject* self, PyObject* args)
 {
@@ -257,12 +290,12 @@ static PyObject* XBMC_EnableNavSounds(PyObject* self, PyObject* args)
 	if (!PyArg_ParseTuple(args, "i", &iEnable))
 		return NULL;
 
-	// TODO: implement
+	g_audioManager.Enable(iEnable == 1);
 	Py_RETURN_NONE;
 }
 
 // =========================================================================
-// xbmc.getRegion(id) - TODO: return region info
+// xbmc.getRegion(id) - return region info
 // =========================================================================
 static PyObject* XBMC_GetRegion(PyObject* self, PyObject* args, PyObject* kwds)
 {
@@ -272,27 +305,59 @@ static PyObject* XBMC_GetRegion(PyObject* self, PyObject* args, PyObject* kwds)
 		const_cast<char**>(keywords), &cId))
 		return NULL;
 
-	// TODO: implement via CLangInfo
-	return PyUnicode_FromString("");
+	CStdString result;
+	if (strcmpi(cId, "datelong") == 0 || strcmpi(cId, "dateshort") == 0)
+	{
+		result = g_langInfo.GetDateFormat(strcmpi(cId, "datelong") == 0 ? true : false);
+		result.Replace("DDDD", "%A");
+		result.Replace("MMMM", "%B");
+		result.Replace("MM", "%m");
+		result.Replace("M", "%m");
+		result.Replace("DD", "%d");
+		result.Replace("D", "%d");
+		result.Replace("YYYY", "%Y");
+		result.Replace("YY", "%y");
+	}
+	else if (strcmpi(cId, "tempunit") == 0)
+		result = g_langInfo.GetTempUnitString();
+	else if (strcmpi(cId, "speedunit") == 0)
+		result = g_langInfo.GetSpeedUnitString();
+	else if (strcmpi(cId, "time") == 0)
+	{
+		result = g_langInfo.GetTimeFormat();
+		if (result.Find("HH") >= 0)
+			result.Replace("HH", "%H");
+		else
+			result.Replace("H", "%H");
+		result.Replace("h", "%I");
+		result.Replace("mm", "%M");
+		result.Replace("ss", "%S");
+		result.Replace("xx", "%p");
+	}
+	else if (strcmpi(cId, "meridiem") == 0)
+		result.Format("%s/%s", g_langInfo.GetMeridiemSymbol(CLangInfo::MERIDIEM_SYMBOL_AM).c_str(), g_langInfo.GetMeridiemSymbol(CLangInfo::MERIDIEM_SYMBOL_PM).c_str());
+	else if (strcmpi(cId, "locale") == 0)
+		result = g_langInfo.GetDVDAudioLanguage();
+	return Py_BuildValue((char*)"s", result.c_str());
 }
 
 // =========================================================================
-// xbmc.shutdown() - TODO: shutdown console
+// xbmc.shutdown() - shutdown console
 // =========================================================================
 static PyObject* XBMC_Shutdown(PyObject* self, PyObject* args)
 {
-	// TODO: implement via ApplicationMessenger
-	CLog::Log(LOGWARNING, "Python: xbmc.shutdown() not yet implemented");
+	ThreadMessage tMsg = {TMSG_SHUTDOWN};
+	g_application.getApplicationMessenger().SendMessage(tMsg);
 	Py_RETURN_NONE;
 }
 
 // =========================================================================
-// xbmc.restart() - TODO: restart console
+// xbmc.restart() - restart console
 // =========================================================================
 static PyObject* XBMC_Restart(PyObject* self, PyObject* args)
 {
-	// TODO: implement via ApplicationMessenger
-	CLog::Log(LOGWARNING, "Python: xbmc.restart() not yet implemented");
+	ThreadMessage tMsg = {TMSG_RESTART};
+	g_application.getApplicationMessenger().SendMessage(tMsg);
 	Py_RETURN_NONE;
 }
 

@@ -113,6 +113,7 @@ public:
 	bool ResetScreenSaverWindow();
 	bool IsInScreenSaver() { return m_bScreenSave; };
 	void CheckScreenSaver();
+	int GlobalIdleTime();
 
 	int GetVolume() const;
 	void SetVolume(int iPercent);
@@ -138,6 +139,7 @@ public:
 	void RenderMemoryStatus();
 
 	CStdString m_strPlayListFile;
+	PLAYERCOREID m_eForcedNextPlayer; // Player core forced for the next PlayFile()
 
 protected:
 	bool ProcessGamepad(float frameTime);
@@ -164,6 +166,7 @@ protected:
 	CStopWatch m_frameTime;
 	CStopWatch m_screenSaverTimer;
 	CStopWatch m_shutdownTimer;
+	CStopWatch m_idleTimer;
 	CStopWatch m_slowTimer;
 	CStopWatch m_restartPlayerTimer;
 

@@ -29,9 +29,16 @@ extern "C" {
 
 namespace PYXBMC
 {
+	/*
+	// not used for now
+
 	PyObject* ControlSpin_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
 		ControlSpin *self;
+		char* cTextureFocus = NULL;
+		char* cTextureNoFocus = NULL;
+
+		PyObject* pObjectText;
 
 		self = (ControlSpin*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
@@ -40,8 +47,47 @@ namespace PYXBMC
 		new(&self->strTextureUpFocus) string();
 		new(&self->strTextureDownFocus) string();
 
+		if (!PyArg_ParseTuple(args, "llll|Oss", &self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
+			&pObjectText, &cTextureFocus, &cTextureNoFocus)) return NULL;
+		if (!PyXBMCGetUnicodeString(self->strText, pObjectText, 5)) return NULL;
+
+		// SetLabel(const CStdString& strFontName,const CStdString& strLabel,D3DCOLOR dwColor)
+		self->strFont = "font13";
+		self->textColor = 0xffffffff;
+		self->disabledColor = 0x60ffffff;
+
+		self->strTextureFocus = cTextureFocus ? cTextureFocus : "button-focus.png";
+		self->strTextureNoFocus = cTextureNoFocus ? cTextureNoFocus : "button-nofocus.jpg";
+
+		return (PyObject*)self;
+	}
+	*/
+
+	/*
+	 * allocate a new controlspin. Used for c++ and not the python user
+	 */
+	PyObject* ControlSpin_New()
+	{
+		//ControlSpin* self = (ControlSpin*)_PyObject_New(&ControlSpin_Type);
+		ControlSpin*self = (ControlSpin*)ControlSpin_Type.tp_alloc(&ControlSpin_Type, 0);
+		if (!self) return NULL;
+		new(&self->strTextureUp) string();
+		new(&self->strTextureDown) string();
+		new(&self->strTextureUpFocus) string();
+		new(&self->strTextureDownFocus) string();
+
+		// default values for spin control
 		self->color = 0xffffffff;
-		self->pGUIControl = NULL;
+		self->dwPosX = 0;
+		self->dwPosY = 0;
+		self->dwWidth = 16;
+		self->dwHeight = 16;
+
+		// get default images
+		self->strTextureUp = PyXBMCGetDefaultImage((char*)"listcontrol", (char*)"textureup", (char*)"scroll-up.png");
+		self->strTextureDown = PyXBMCGetDefaultImage((char*)"listcontrol", (char*)"texturedown", (char*)"scroll-down.png");
+		self->strTextureUpFocus = PyXBMCGetDefaultImage((char*)"listcontrol", (char*)"textureupfocus", (char*)"scroll-up-focus.png");
+		self->strTextureDownFocus = PyXBMCGetDefaultImage((char*)"listcontrol", (char*)"texturedownfocus", (char*)"scroll-down-focus.png");
 
 		return (PyObject*)self;
 	}
@@ -55,30 +101,53 @@ namespace PYXBMC
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
-	PyDoc_STRVAR(setTextures__doc__,
-		"setTextures(up, down, upFocus, downFocus) -- Set's textures for this spin control.\n");
-	PyObject* ControlSpin_SetTextures(ControlSpin *self, PyObject *args)
-	{
-		char *cUp = NULL, *cDown = NULL, *cUpFocus = NULL, *cDownFocus = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"ssss", &cUp, &cDown, &cUpFocus, &cDownFocus))
-			return NULL;
-
-		self->strTextureUp = cUp ? cUp : "";
-		self->strTextureDown = cDown ? cDown : "";
-		self->strTextureUpFocus = cUpFocus ? cUpFocus : "";
-		self->strTextureDownFocus = cDownFocus ? cDownFocus : "";
-		// TODO: Update GUI control when available
-		Py_RETURN_NONE;
-	}
-
 	PyDoc_STRVAR(setColor__doc__,
 		"setColor(color) -- Set's the spin control's color.\n");
+
 	PyObject* ControlSpin_SetColor(ControlSpin *self, PyObject *args)
 	{
 		char *cColor = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"s", &cColor)) return NULL;
-		if (cColor) self->color = (color_t)strtoul(cColor, NULL, 16);
-		Py_RETURN_NONE;
+
+		if (!PyArg_ParseTuple(args, (char*)"s", &cColor))   return NULL;
+
+		if (cColor) sscanf(cColor, "%x", &self->color);
+
+		PyXBMCGUILock();
+		//if (self->pGUIControl)
+			//((CGUISpinControl*)self->pGUIControl)->SetColor(self->dwDColor);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	/*
+	 * set textures
+	 * (string textureUp, string textureDown, string textureUpFocus, string textureDownFocus)
+	 */
+	PyDoc_STRVAR(setTextures__doc__,
+		"setTextures(up, down, upFocus, downFocus) -- Set's textures for this spin control.\n");
+
+	PyObject* ControlSpin_SetTextures(ControlSpin *self, PyObject *args)
+	{
+		char *cLine[4];
+
+		if (!PyArg_ParseTuple(args, (char*)"ssss", &cLine[0], &cLine[1], &cLine[2], &cLine[3])) return NULL;
+
+		self->strTextureUp = cLine[0];
+		self->strTextureDown = cLine[1];
+		self->strTextureUpFocus = cLine[2];
+		self->strTextureDownFocus = cLine[3];
+		/*
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			CGUISpinControl* pControl = (CGUISpinControl*)self->pGUIControl;
+			pControl->se
+		PyXBMCGUIUnlock();
+		*/
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyMethodDef ControlSpin_methods[] = {
@@ -105,7 +174,7 @@ namespace PYXBMC
 		ControlSpin_Type.tp_doc = controlSpin__doc__;
 		ControlSpin_Type.tp_methods = ControlSpin_methods;
 		ControlSpin_Type.tp_base = &Control_Type;
-		ControlSpin_Type.tp_new = ControlSpin_New;
+		ControlSpin_Type.tp_new = 0; //ControlSpin_New
 	}
 }
 

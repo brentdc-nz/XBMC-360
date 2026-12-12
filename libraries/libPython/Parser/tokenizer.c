@@ -16,6 +16,12 @@
 #include "fileobject.h"
 #include "codecs.h"
 #include "abstract.h"
+
+#ifdef _XBOX
+/* lseek() is only a weak alias in the Xbox 360 CRT; the network stack's
+   socket lseek() would win the link. Call the runtime's own name. */
+#define lseek(fd, off, whence) _lseeki64(fd, off, whence)
+#endif
 #endif /* PGEN */
 
 #define is_potential_identifier_start(c) (\

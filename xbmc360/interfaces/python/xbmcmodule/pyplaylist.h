@@ -1,5 +1,3 @@
-#pragma once
-
 /*
  *      Copyright (C) 2005-2013 Team XBMC
  *      http://xbmc.org
@@ -21,8 +19,7 @@
  */
 
 #include "Python.h"
-#include <string>
-#include <vector>
+#include "FileItem.h"
 
 #define PlayList_Check(op) PyObject_TypeCheck(op, &PYXBMC::PlayList_Type)
 #define PlayList_CheckExact(op) (Py_TYPE(op) == &PYXBMC::PlayList_Type)
@@ -33,6 +30,11 @@
 extern "C" {
 #endif
 
+namespace PLAYLIST
+{
+	class CPlayList;
+}
+
 namespace PYXBMC
 {
 	extern PyTypeObject PlayList_Type;
@@ -40,16 +42,13 @@ namespace PYXBMC
 
 	typedef struct {
 		PyObject_HEAD
+		PLAYLIST::CPlayList *pPlayList;
 		int iPlayList;
-		// TODO: Replace with actual CPlayList* when playlist subsystem is available
-		std::vector<std::string> vecItems;
 	} PlayList;
 
 	typedef struct {
 		PyObject_HEAD
-		std::string strPath;
-		std::string strDescription;
-		long lDuration;
+		CFileItemPtr item;
 	} PlayListItem;
 
 	void initPlayList_Type();

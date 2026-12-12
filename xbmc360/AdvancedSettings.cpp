@@ -2,7 +2,9 @@
 #include "guilib\tinyxml\tinyxml.h"
 #include "filesystem\File.h"
 #include "utils\Log.h"
+#include "Settings.h"
 #include "guilib\XMLUtils.h"
+#include "guilib\tinyxml\tinyxml.h"
 
 using namespace XFILE;
 
@@ -11,6 +13,7 @@ CAdvancedSettings g_advancedSettings;
 CAdvancedSettings::CAdvancedSettings()
 {
 	m_logLevel = LOG_LEVEL_NORMAL;
+	m_fullScreenOnMovieStart = true;
 
 	m_videoUseTimeSeeking = true;
 	m_videoTimeSeekForwardBig = 600;
@@ -68,7 +71,52 @@ CAdvancedSettings::CAdvancedSettings()
 
 bool CAdvancedSettings::Load()
 {
-	// TODO
+	// NOTE: This routine should NOT set the default of any of these parameters
+	//       it should instead use the versions of GetString/Integer/Float that
+	//       don't take defaults in.  Defaults are set in the constructor above
+	CStdString advancedSettingsXML;
+	advancedSettingsXML = g_settings.GetUserDataItem("advancedsettings.xml");
+	
+	TiXmlDocument advancedXML;
+	if (!CFile::Exists(advancedSettingsXML))
+	{
+		// Tell the user it doesn't exist
+		CLog::Log(LOGNOTICE, "No advancedsettings.xml to load (%s)", advancedSettingsXML.c_str());
+		return false;
+	}
+
+	if (!advancedXML.LoadFile(advancedSettingsXML))
+	{
+		CLog::Log(LOGERROR, "Error loading %s, Line %d\n%s", advancedSettingsXML.c_str(), advancedXML.ErrorRow(), advancedXML.ErrorDesc());
+		return false;
+	}
+
+	TiXmlElement *pRootElement = advancedXML.RootElement();
+	if (!pRootElement || strcmpi(pRootElement->Value(),"advancedsettings") != 0)
+	{
+		CLog::Log(LOGERROR, "Error loading %s, no <advancedsettings> node", advancedSettingsXML.c_str());
+		return false;
+	}
+
+	// succeeded - tell the user it worked
+	CLog::Log(LOGNOTICE, "Loaded advancedsettings.xml from %s", advancedSettingsXML.c_str());
+
+	// Dump contents of AS.xml to debug log
+	TiXmlPrinter printer;
+	printer.SetLineBreak("\n");
+	printer.SetIndent("  ");
+	advancedXML.Accept(&printer);
+	CLog::Log(LOGNOTICE, "Contents of %s are...\n%s", advancedSettingsXML.c_str(), printer.CStr());
+
+	// TODO: The rest of advancedsettings.xml parsing (audio, slideshow,
+	// network, cache and the other video elements) is not ported yet
+
+	TiXmlElement *pElement = pRootElement->FirstChildElement("video");
+	if (pElement)
+	{
+		XMLUtils::GetBoolean(pElement, "fullscreenonmoviestart", m_fullScreenOnMovieStart);
+	}
+
 	return true;
 }
 

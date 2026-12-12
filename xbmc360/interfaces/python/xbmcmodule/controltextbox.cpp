@@ -20,6 +20,8 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUITextBox.h"
+#include "guilib\GUIFontManager.h"
 
 using namespace std;
 
@@ -29,89 +31,153 @@ extern "C" {
 
 namespace PYXBMC
 {
+	extern PyObject* ControlSpin_New(void);
+
 	PyObject* ControlTextBox_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
+		static const char *keywords[] = { "x", "y", "width", "height", "font", "textColor", NULL };
 		ControlTextBox *self;
-		static const char *keywords[] = { "x", "y", "width", "height",
-			"font", "textColor", NULL };
-
 		char *cFont = NULL;
 		char *cTextColor = NULL;
 
 		self = (ControlTextBox*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
+
 		new(&self->strFont) string();
+		new(&self->strText) string();
 
-		self->textColor = 0xffffffff;
-
+		// parse arguments to constructor
 		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiii|ss", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
-			&cFont, &cTextColor))
+			args,
+			kwds,
+			(char*)"llll|ss",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
+			&cFont,
+			&cTextColor))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
 			return NULL;
 		}
 
-		if (cFont) self->strFont = cFont;
-		else self->strFont = "font13";
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
+		// set default values if needed
+		self->strFont = cFont ? cFont : "font13";
 
-		self->pGUIControl = NULL;
+		if (cTextColor) sscanf(cTextColor, "%x", &self->textColor);
+		else self->textColor = 0xffffffff;
+
 		return (PyObject*)self;
 	}
 
 	void ControlTextBox_Dealloc(ControlTextBox* self)
 	{
+		//Py_DECREF(self->pControlSpin);
+		self->strText.~string();
 		self->strFont.~string();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	CGUIControl* ControlTextBox_Create(ControlTextBox* pControl)
+	{
+		// create textbox
+		CLabelInfo label;
+		label.font = g_fontManager.GetFont(pControl->strFont);
+		label.textColor = label.focusedColor = pControl->textColor;
+
+		pControl->pGUIControl = new CGUITextBox(pControl->iParentId, pControl->iControlId,
+			(float)pControl->dwPosX, (float)pControl->dwPosY, (float)pControl->dwWidth, (float)pControl->dwHeight,
+			label);
+
+		// reset textbox
+		CGUIMessage msg(GUI_MSG_LABEL_RESET, pControl->iParentId, pControl->iControlId);
+		pControl->pGUIControl->OnMessage(msg);
+
+		return pControl->pGUIControl;
+	}
+
+	// SetText() Method
 	PyDoc_STRVAR(setText__doc__,
 		"setText(text) -- Set's the text for this textbox.\n");
+
 	PyObject* ControlTextBox_SetText(ControlTextBox *self, PyObject *args)
 	{
 		PyObject *pObjectText;
-		if (!PyArg_ParseTuple(args, (char*)"O", &pObjectText)) return NULL;
+		string strText;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pObjectText))  return NULL;
+		if (!PyXBMCGetUnicodeString(strText, pObjectText, 1)) return NULL;
 
-		string utf8String;
-		if (!PyXBMCGetUnicodeString(utf8String, pObjectText, 1)) return NULL;
+		// create message
+		ControlTextBox *pControl = (ControlTextBox*)self;
+		CGUIMessage msg(GUI_MSG_LABEL_SET, pControl->iParentId, pControl->iControlId);
+		msg.SetLabel(strText);
 
-		// TODO: Set text on GUI control when available
-		Py_RETURN_NONE;
+		// send message
+		PyXBMCGUILock();
+		if (pControl->pGUIControl) pControl->pGUIControl->OnMessage(msg);
+		PyXBMCGUIUnlock();
+		self->strText = strText;
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	PyDoc_STRVAR(getText__doc__,
-		"getText() -- Returns the text value for this textbox.\n");
-	PyObject* ControlTextBox_GetText(ControlTextBox *self)
-	{
-		// TODO: Get text from GUI control when available
-		return Py_BuildValue((char*)"s", "");
-	}
-
+	// reset() Method
 	PyDoc_STRVAR(reset_textbox__doc__,
 		"reset() -- Clear's this textbox.\n");
+
 	PyObject* ControlTextBox_Reset(ControlTextBox *self, PyObject *args)
 	{
-		// TODO: Reset GUI control when available
-		Py_RETURN_NONE;
+		// create message
+		ControlTextBox *pControl = (ControlTextBox*)self;
+		CGUIMessage msg(GUI_MSG_LABEL_RESET, pControl->iParentId, pControl->iControlId);
+
+		// send message
+		PyXBMCGUILock();
+		if (pControl->pGUIControl) pControl->pGUIControl->OnMessage(msg);
+		PyXBMCGUIUnlock();
+		self->strText.clear();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
+	// scroll() Method
 	PyDoc_STRVAR(scroll_textbox__doc__,
 		"scroll(position) -- Scrolls to the given position.\n");
+
 	PyObject* ControlTextBox_Scroll(ControlTextBox *self, PyObject *args)
 	{
-		int iPos;
-		if (!PyArg_ParseTuple(args, (char*)"i", &iPos)) return NULL;
-		// TODO: Scroll GUI control when available
-		Py_RETURN_NONE;
+		int position = 0;
+		if (!PyArg_ParseTuple(args, (char*)"l", &position))
+			return NULL;
+
+		ControlTextBox *pControl = (ControlTextBox*)self;
+		if (pControl->pGUIControl)
+			static_cast<CGUITextBox*>(pControl->pGUIControl)->Scroll(position);
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// getText() Method
+	PyDoc_STRVAR(getText__doc__,
+		"getText() -- Returns the text value for this textbox.\n");
+
+	PyObject* ControlTextBox_GetText(ControlTextBox *self)
+	{
+		// XBMC-360: the port's CGUITextBox has no accessor for its text, so the
+		// last text given to setText() is kept on the python object for getText()
+		return Py_BuildValue((char*)"s", self->strText.c_str());
 	}
 
 	PyMethodDef ControlTextBox_methods[] = {
 		{(char*)"setText", (PyCFunction)ControlTextBox_SetText, METH_VARARGS, setText__doc__},
-		{(char*)"getText", (PyCFunction)ControlTextBox_GetText, METH_NOARGS, getText__doc__},
 		{(char*)"reset", (PyCFunction)ControlTextBox_Reset, METH_VARARGS, reset_textbox__doc__},
 		{(char*)"scroll", (PyCFunction)ControlTextBox_Scroll, METH_VARARGS, scroll_textbox__doc__},
+		{(char*)"getText", (PyCFunction)ControlTextBox_GetText, METH_NOARGS, getText__doc__},
 		{NULL, NULL, 0, NULL}
 	};
 

@@ -24,6 +24,7 @@ public:
 	int size() const;
 	const CFileItemPtr operator[] (int iItem) const;
 	CFileItemPtr operator[] (int iItem);
+	void Remove(const CStdString& strFileName);
 	void Remove(int position);
 	bool Expand(int position); // Expands any playlist at position into this playlist
 	void Clear();

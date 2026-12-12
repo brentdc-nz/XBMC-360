@@ -36,6 +36,7 @@ public:
 
 	void SetCurrentPlaylist(int iPlaylist);
 	int GetCurrentPlaylist() const;
+	bool HasPlayedFirstFile() const;
 	int GetCurrentSong() const;
 	void SetCurrentSong(int iSong);
 

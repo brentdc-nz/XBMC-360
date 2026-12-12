@@ -20,6 +20,8 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIButtonControl.h"
+#include "guilib\GUIFontManager.h"
 
 using namespace std;
 
@@ -29,24 +31,26 @@ extern "C" {
 
 namespace PYXBMC
 {
-	PyObject* ControlButton_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	PyObject* ControlButton_New(
+		PyTypeObject *type,
+		PyObject *args,
+		PyObject *kwds )
 	{
-		ControlButton *self;
 		static const char *keywords[] = {
 			"x", "y", "width", "height", "label",
 			"focusTexture", "noFocusTexture",
 			"textOffsetX", "textOffsetY", "alignment",
-			"font", "textColor", "disabledColor", "angle",
-			"shadowColor", "focusedColor", NULL };
+			"font", "textColor", "disabledColor", "angle", "shadowColor", "focusedColor", NULL };
+		ControlButton *self;
+		char* cFont = NULL;
+		char* cTextureFocus = NULL;
+		char* cTextureNoFocus = NULL;
+		char* cTextColor = NULL;
+		char* cDisabledColor = NULL;
+		char* cShadowColor = NULL;
+		char* cFocusedColor = NULL;
 
-		char *cFont = NULL;
-		char *cTextColor = NULL;
-		char *cDisabledColor = NULL;
-		char *cShadowColor = NULL;
-		char *cFocusedColor = NULL;
-		char *cTextureFocus = NULL;
-		char *cTextureNoFocus = NULL;
-		PyObject *pObjectText = NULL;
+		PyObject* pObjectText;
 
 		self = (ControlButton*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
@@ -56,49 +60,62 @@ namespace PYXBMC
 		new(&self->strTextureFocus) string();
 		new(&self->strTextureNoFocus) string();
 
+		// set up default values in case they are not supplied
+		self->textOffsetX = CONTROL_TEXT_OFFSET_X;
+		self->textOffsetY = CONTROL_TEXT_OFFSET_Y;
+		self->align = (XBFONT_LEFT | XBFONT_CENTER_Y);
+		self->strFont = "font13";
 		self->textColor = 0xffffffff;
 		self->disabledColor = 0x60ffffff;
-		self->textOffsetX = 10;
-		self->textOffsetY = 2;
-		self->align = 0;
 		self->iAngle = 0;
 		self->shadowColor = 0;
 		self->focusedColor = 0xffffffff;
 
 		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiiiO|ssllIsssls", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
+			args,
+			kwds,
+			(char*)"llllO|sslllssslss",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
 			&pObjectText,
-			&cTextureFocus, &cTextureNoFocus,
-			&self->textOffsetX, &self->textOffsetY, &self->align,
-			&cFont, &cTextColor, &cDisabledColor, &self->iAngle,
-			&cShadowColor, &cFocusedColor))
+			&cTextureFocus,
+			&cTextureNoFocus,
+			&self->textOffsetX,
+			&self->textOffsetY,
+			&self->align,
+			&cFont,
+			&cTextColor,
+			&cDisabledColor,
+			&self->iAngle,
+			&cShadowColor,
+			&cFocusedColor))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
 			return NULL;
 		}
 
-		if (cFont) self->strFont = cFont;
-		else self->strFont = "font13";
-
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
-		if (cDisabledColor) self->disabledColor = (color_t)strtoul(cDisabledColor, NULL, 16);
-		if (cShadowColor) self->shadowColor = (int)strtoul(cShadowColor, NULL, 16);
-		if (cFocusedColor) self->focusedColor = (int)strtoul(cFocusedColor, NULL, 16);
-
-		self->strTextureFocus = cTextureFocus ? cTextureFocus :
-			PyXBMCGetDefaultImage((char*)"button", (char*)"texturefocus", (char*)"button-focus.png");
-		self->strTextureNoFocus = cTextureNoFocus ? cTextureNoFocus :
-			PyXBMCGetDefaultImage((char*)"button", (char*)"texturenofocus", (char*)"button-nofocus.jpg");
-
-		if (pObjectText)
+		if (!PyXBMCGetUnicodeString(self->strText, pObjectText, 5))
 		{
-			string utf8String;
-			if (PyXBMCGetUnicodeString(utf8String, pObjectText, 5))
-				self->strText = utf8String;
+			Py_DECREF( self );
+			return NULL;
 		}
 
-		self->pGUIControl = NULL;
+		// if texture is supplied use it, else get default ones
+		self->strTextureFocus = cTextureFocus ?
+			cTextureFocus :
+			PyXBMCGetDefaultImage((char*)"button", (char*)"texturefocus", (char*)"button-focus.png");
+		self->strTextureNoFocus = cTextureNoFocus ?
+			cTextureNoFocus :
+			PyXBMCGetDefaultImage((char*)"button", (char*)"texturenofocus", (char*)"button-nofocus.jpg");
+
+		if (cFont) self->strFont = cFont;
+		if (cTextColor) sscanf( cTextColor, "%x", &self->textColor );
+		if (cDisabledColor) sscanf( cDisabledColor, "%x", &self->disabledColor );
+		if (cShadowColor) sscanf( cShadowColor, "%x", &self->shadowColor );
+		if (cFocusedColor) sscanf( cFocusedColor, "%x", &self->focusedColor );
 		return (PyObject*)self;
 	}
 
@@ -112,67 +129,158 @@ namespace PYXBMC
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	CGUIControl* ControlButton_Create(ControlButton* pControl)
+	{
+		CLabelInfo label;
+		label.font = g_fontManager.GetFont(pControl->strFont);
+		label.textColor = pControl->textColor;
+		label.disabledColor = pControl->disabledColor;
+		label.shadowColor = pControl->shadowColor;
+		label.focusedColor = pControl->focusedColor;
+		label.align = pControl->align;
+		label.offsetX = (float)pControl->textOffsetX;
+		label.offsetY = (float)pControl->textOffsetY;
+		label.angle = (float)-pControl->iAngle;
+		pControl->pGUIControl = new CGUIButtonControl(
+			pControl->iParentId,
+			pControl->iControlId,
+			(float)pControl->dwPosX,
+			(float)pControl->dwPosY,
+			(float)pControl->dwWidth,
+			(float)pControl->dwHeight,
+			(CStdString)pControl->strTextureFocus,
+			(CStdString)pControl->strTextureNoFocus,
+			label);
+
+		CGUIButtonControl* pGuiButtonControl =
+			(CGUIButtonControl*)pControl->pGUIControl;
+
+		pGuiButtonControl->SetLabel(pControl->strText);
+		pGuiButtonControl->SetLabel2(pControl->strText2);
+
+		return pControl->pGUIControl;
+	}
+
+	// setDisabledColor() Method
+	PyDoc_STRVAR(setDisabledColor_button__doc__,
+		"setDisabledColor(color) -- Set's this button's disabled color.\n");
+
+	PyObject* ControlButton_SetDisabledColor(ControlButton *self, PyObject *args)
+	{
+		char *cDisabledColor = NULL;
+
+		if (!PyArg_ParseTuple(args, (char*)"s", &cDisabledColor))  return NULL;
+
+		// ControlButton *pControl = (ControlButton*)self;
+
+		if (cDisabledColor) sscanf(cDisabledColor, "%x", &self->disabledColor);
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			((CGUIButtonControl*)self->pGUIControl)->PythonSetDisabledColor(self->disabledColor);
+		}
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// setLabel() Method
 	PyDoc_STRVAR(setLabel_button__doc__,
 		"setLabel([label, font, textColor, disabledColor, shadowColor, focusedColor]) -- Set's this button's text attributes.\n");
+
 	PyObject* ControlButton_SetLabel(ControlButton *self, PyObject *args, PyObject *kwds)
 	{
-		static const char *keywords[] = { "label", "font", "textColor", "disabledColor", "shadowColor", "focusedColor", "label2", NULL };
-		PyObject *pObjectText = NULL;
-		PyObject *pObjectText2 = NULL;
+		static const char *keywords[] = {
+			"label",
+			"font",
+			"textColor",
+			"disabledColor",
+			"shadowColor",
+			"focusedColor",
+			"label2",
+			NULL};
 		char *cFont = NULL;
 		char *cTextColor = NULL;
 		char *cDisabledColor = NULL;
 		char *cShadowColor = NULL;
 		char *cFocusedColor = NULL;
+		PyObject *pObjectText = NULL;
+		PyObject *pObjectText2 = NULL;
 
-		if (!PyArg_ParseTupleAndKeywords(args, kwds, (char*)"|OsssssO", (char**)keywords,
-			&pObjectText, &cFont, &cTextColor, &cDisabledColor, &cShadowColor, &cFocusedColor, &pObjectText2))
+		if (!PyArg_ParseTupleAndKeywords(
+			args,
+			kwds,
+			(char*)"|OsssssO",
+			(char**)keywords,
+			&pObjectText,
+			&cFont,
+			&cTextColor,
+			&cDisabledColor,
+			&cShadowColor,
+			&cFocusedColor,
+			&pObjectText2))
+		{
 			return NULL;
-
-		string utf8String;
-		if (pObjectText && PyXBMCGetUnicodeString(utf8String, pObjectText, 1))
-			self->strText = utf8String;
-		if (pObjectText2 && PyXBMCGetUnicodeString(utf8String, pObjectText2, 7))
-			self->strText2 = utf8String;
+		}
+		if (pObjectText) PyXBMCGetUnicodeString(self->strText, pObjectText, 1);
+		if (pObjectText2) PyXBMCGetUnicodeString(self->strText2, pObjectText2, 1);
 		if (cFont) self->strFont = cFont;
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
-		if (cDisabledColor) self->disabledColor = (color_t)strtoul(cDisabledColor, NULL, 16);
-		if (cShadowColor) self->shadowColor = (int)strtoul(cShadowColor, NULL, 16);
-		if (cFocusedColor) self->focusedColor = (int)strtoul(cFocusedColor, NULL, 16);
+		if (cTextColor) sscanf(cTextColor, "%x", &self->textColor);
+		if (cDisabledColor) sscanf( cDisabledColor, "%x", &self->disabledColor );
+		if (cShadowColor) sscanf(cShadowColor, "%x", &self->shadowColor);
+		if (cFocusedColor) sscanf(cFocusedColor, "%x", &self->focusedColor);
 
-		// TODO: Update GUI control when available
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			((CGUIButtonControl*)self->pGUIControl)->PythonSetLabel(
+				self->strFont, self->strText, self->textColor, self->shadowColor, self->focusedColor);
+			((CGUIButtonControl*)self->pGUIControl)->SetLabel2(self->strText2);
+			((CGUIButtonControl*)self->pGUIControl)->PythonSetDisabledColor(self->disabledColor);
+		}
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	PyDoc_STRVAR(setDisabledColor_button__doc__,
-		"setDisabledColor(color) -- Set's this button's disabled color.\n");
-	PyObject* ControlButton_SetDisabledColor(ControlButton *self, PyObject *args)
-	{
-		char *cColor = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"s", &cColor)) return NULL;
-		if (cColor) self->disabledColor = (color_t)strtoul(cColor, NULL, 16);
-		Py_RETURN_NONE;
-	}
-
+	// getLabel() Method
 	PyDoc_STRVAR(getLabel_button__doc__,
 		"getLabel() -- Returns the button's label as a unicode string.\n");
-	PyObject* ControlButton_GetLabel(ControlButton *self)
+
+	PyObject* ControlButton_GetLabel(ControlButton *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->strText.c_str());
+		if (!self->pGUIControl) return NULL;
+
+		PyXBMCGUILock();
+		CStdString label = ((CGUIButtonControl*) self->pGUIControl)->GetLabel();
+		PyXBMCGUIUnlock();
+
+		return Py_BuildValue((char*)"s", label.c_str());
 	}
 
+	// getLabel2() Method
 	PyDoc_STRVAR(getLabel2_button__doc__,
 		"getLabel2() -- Returns the button's label2 as a unicode string.\n");
-	PyObject* ControlButton_GetLabel2(ControlButton *self)
+
+	PyObject* ControlButton_GetLabel2(ControlButton *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->strText2.c_str());
+		if (!self->pGUIControl) return NULL;
+
+		PyXBMCGUILock();
+		CStdString label = ((CGUIButtonControl*) self->pGUIControl)->GetLabel2();
+		PyXBMCGUIUnlock();
+
+		return Py_BuildValue((char*)"s", label.c_str());
 	}
 
 	PyMethodDef ControlButton_methods[] = {
 		{(char*)"setLabel", (PyCFunction)ControlButton_SetLabel, METH_VARARGS|METH_KEYWORDS, setLabel_button__doc__},
 		{(char*)"setDisabledColor", (PyCFunction)ControlButton_SetDisabledColor, METH_VARARGS, setDisabledColor_button__doc__},
-		{(char*)"getLabel", (PyCFunction)ControlButton_GetLabel, METH_NOARGS, getLabel_button__doc__},
-		{(char*)"getLabel2", (PyCFunction)ControlButton_GetLabel2, METH_NOARGS, getLabel2_button__doc__},
+		{(char*)"getLabel", (PyCFunction)ControlButton_GetLabel, METH_VARARGS, getLabel_button__doc__},
+		{(char*)"getLabel2", (PyCFunction)ControlButton_GetLabel2, METH_VARARGS, getLabel2_button__doc__},
 		{NULL, NULL, 0, NULL}
 	};
 

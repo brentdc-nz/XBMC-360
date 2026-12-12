@@ -25,8 +25,54 @@
 #include <string>
 #include <vector>
 
+#include <stdint.h>
+
+class CGUIControl;
+
 // color_t is used for color storage (ARGB)
-typedef unsigned long color_t;
+typedef uint32_t color_t;
+
+// python type checking
+#define Control_Check(op) PyObject_TypeCheck(op, &PYXBMC::Control_Type)
+#define Control_CheckExact(op) (Py_TYPE(op) == &PYXBMC::Control_Type)
+
+#define ControlButton_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlButton_Type)
+#define ControlButton_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlButton_Type)
+
+#define ControlCheckMark_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlCheckMark_Type)
+#define ControlCheckMark_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlCheckMark_Type)
+
+#define ControlProgress_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlProgress_Type)
+#define ControlProgress_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlProgress_Type)
+
+#define ControlList_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlList_Type)
+#define ControlList_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlList_Type)
+
+#define ControlSpin_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlSpin_Type)
+#define ControlSpin_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlSpin_Type)
+
+#define ControlLabel_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlLabel_Type)
+#define ControlLabel_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlLabel_Type)
+
+#define ControlFadeLabel_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlFadeLabel_Type)
+#define ControlFadeLabel_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlFadeLabel_Type)
+
+#define ControlTextBox_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlTextBox_Type)
+#define ControlTextBox_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlTextBox_Type)
+
+#define ControlImage_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlImage_Type)
+#define ControlImage_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlImage_Type)
+
+#define ControlGroup_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlGroup_Type)
+#define ControlGroup_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlGroup_Type)
+
+#define ControlRadioButton_Check(op) PyObject_TypeCheck(op, &PYXBMC::ControlRadioButton_Type)
+#define ControlRadioButton_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ControlRadioButton_Type)
+
+// hardcoded offsets for button controls (and controls that use button controls)
+// ideally they should be dynamically read in as with all the other properties.
+#define CONTROL_TEXT_OFFSET_X 10
+#define CONTROL_TEXT_OFFSET_Y 2
 
 // Control common fields macro - matches xbmc4xbox structure
 #define PyObject_HEAD_XBMC_CONTROL  \
@@ -41,7 +87,7 @@ typedef unsigned long color_t;
 		int iControlDown;               \
 		int iControlLeft;               \
 		int iControlRight;              \
-		void* pGUIControl;
+		CGUIControl* pGUIControl;
 
 #ifdef __cplusplus
 extern "C" {
@@ -85,6 +131,7 @@ namespace PYXBMC
 		PyObject_HEAD_XBMC_CONTROL
 		std::string strFont;
 		color_t textColor;
+		std::string strText; // XBMC-360: last text passed to setText(), returned by getText()
 	} ControlTextBox;
 
 	typedef struct {
@@ -193,6 +240,17 @@ namespace PYXBMC
 	extern PyTypeObject ControlList_Type;
 	extern PyTypeObject ControlProgress_Type;
 	extern PyTypeObject ControlRadioButton_Type;
+
+	CGUIControl* ControlLabel_Create(ControlLabel* pControl);
+	CGUIControl* ControlFadeLabel_Create(ControlFadeLabel* pControl);
+	CGUIControl* ControlTextBox_Create(ControlTextBox* pControl);
+	CGUIControl* ControlButton_Create(ControlButton* pControl);
+	CGUIControl* ControlCheckMark_Create(ControlCheckMark* pControl);
+	CGUIControl* ControlImage_Create(ControlImage* pControl);
+	CGUIControl* ControlGroup_Create(ControlGroup* pControl);
+	CGUIControl* ControlList_Create(ControlList* pControl);
+	CGUIControl* ControlProgress_Create(ControlProgress* pControl);
+	CGUIControl* ControlRadioButton_Create(ControlRadioButton* pControl);
 
 	void initControl_Type();
 	void initControlSpin_Type();

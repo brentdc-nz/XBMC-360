@@ -25,6 +25,11 @@ const CMusicInfoTag& CMusicInfoTag::operator =(const CMusicInfoTag& tag)
 	m_strAlbum = tag.m_strAlbum;
 	m_strGenre = tag.m_strGenre;
 	m_strTitle = tag.m_strTitle;
+	m_strMusicBrainzTrackID = tag.m_strMusicBrainzTrackID;
+	m_strMusicBrainzArtistID = tag.m_strMusicBrainzArtistID;
+	m_strMusicBrainzAlbumID = tag.m_strMusicBrainzAlbumID;
+	m_strMusicBrainzAlbumArtistID = tag.m_strMusicBrainzAlbumArtistID;
+	m_strMusicBrainzTRMID = tag.m_strMusicBrainzTRMID;
 	m_strComment = tag.m_strComment;
 	m_strLyrics = tag.m_strLyrics;
 	m_strLastPlayed = tag.m_strLastPlayed;
@@ -252,6 +257,56 @@ bool CMusicInfoTag::Loaded() const
 	return m_bLoaded;
 }
 
+const CStdString& CMusicInfoTag::GetMusicBrainzTrackID() const
+{
+	return m_strMusicBrainzTrackID;
+}
+
+const CStdString& CMusicInfoTag::GetMusicBrainzArtistID() const
+{
+	return m_strMusicBrainzArtistID;
+}
+
+const CStdString& CMusicInfoTag::GetMusicBrainzAlbumID() const
+{
+	return m_strMusicBrainzAlbumID;
+}
+
+const CStdString& CMusicInfoTag::GetMusicBrainzAlbumArtistID() const
+{
+	return m_strMusicBrainzAlbumArtistID;
+}
+
+const CStdString& CMusicInfoTag::GetMusicBrainzTRMID() const
+{
+	return m_strMusicBrainzTRMID;
+}
+
+void CMusicInfoTag::SetMusicBrainzTrackID(const CStdString& strTrackID)
+{
+	m_strMusicBrainzTrackID=strTrackID;
+}
+
+void CMusicInfoTag::SetMusicBrainzArtistID(const CStdString& strArtistID)
+{
+	m_strMusicBrainzArtistID=strArtistID;
+}
+
+void CMusicInfoTag::SetMusicBrainzAlbumID(const CStdString& strAlbumID)
+{
+	m_strMusicBrainzAlbumID=strAlbumID;
+}
+
+void CMusicInfoTag::SetMusicBrainzAlbumArtistID(const CStdString& strAlbumArtistID)
+{
+	m_strMusicBrainzAlbumArtistID=strAlbumArtistID;
+}
+
+void CMusicInfoTag::SetMusicBrainzTRMID(const CStdString& strTRMID)
+{
+	m_strMusicBrainzTRMID=strTRMID;
+}
+
 void CMusicInfoTag::Archive(CArchive& ar)
 {
 	if (ar.IsStoring())
@@ -298,6 +353,11 @@ void CMusicInfoTag::Clear()
 	m_strAlbumArtist.Empty();
 	m_strGenre.Empty();
 	m_strTitle.Empty();
+	m_strMusicBrainzTrackID.Empty();
+	m_strMusicBrainzArtistID.Empty();
+	m_strMusicBrainzAlbumID.Empty();
+	m_strMusicBrainzAlbumArtistID.Empty();
+	m_strMusicBrainzTRMID.Empty();
 	m_iDuration = 0;
 	m_iTrack = 0;
 	m_bLoaded = false;

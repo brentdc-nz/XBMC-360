@@ -20,6 +20,11 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIInfoManager.h"
+#include "guilib\GUIControlFactory.h"
+#include "guilib\GUITexture.h"
+#include "guilib\tinyxml\tinyxml.h"
+#include "utils\StringUtils.h"
 
 using namespace std;
 
@@ -29,108 +34,344 @@ extern "C" {
 
 namespace PYXBMC
 {
-	// Base Control dealloc
+	/*
+	// not used for now
+
+	PyObject* Control_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	{
+		Control *self;
+
+		self = (Control*)type->tp_alloc(type, 0);
+		if (!self) return NULL;
+
+		self->iControlId = 0;
+		self->iParentId = 0;
+		self->pGUIControl = NULL;
+
+		return (PyObject*)self;
+	}
+
 	void Control_Dealloc(Control* self)
 	{
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
+	*/
 
-	// getId
+	/* This function should return -1 if obj1 is less than obj2,
+	 * 0 if they are equal, and 1 if obj1 is greater than obj2
+	 */
+	int Control_Compare(PyObject* obj1, PyObject* obj2)
+	{
+		if(((Control*)obj1)->iControlId < ((Control*)obj2)->iControlId) return -1;
+		if(((Control*)obj1)->iControlId > ((Control*)obj2)->iControlId) return 1;
+		return 0;
+	}
+
+	// Python 3 has no tp_compare, so the ordering of Control_Compare is
+	// exposed to python through tp_richcompare (like tp_compare did in python 2)
+	PyObject* Control_RichCompare(PyObject* obj1, PyObject* obj2, int method)
+	{
+		if (!Control_Check(obj1) || !Control_Check(obj2))
+		{
+			Py_INCREF(Py_NotImplemented);
+			return Py_NotImplemented;
+		}
+
+		int iCompare = Control_Compare(obj1, obj2);
+		switch (method)
+		{
+			case Py_EQ:
+				return PyBool_FromLong(iCompare == 0);
+			case Py_NE:
+				return PyBool_FromLong(iCompare != 0);
+			case Py_LT:
+				return PyBool_FromLong(iCompare < 0);
+			case Py_LE:
+				return PyBool_FromLong(iCompare <= 0);
+			case Py_GT:
+				return PyBool_FromLong(iCompare > 0);
+			case Py_GE:
+				return PyBool_FromLong(iCompare >= 0);
+		}
+
+		Py_INCREF(Py_NotImplemented);
+		return Py_NotImplemented;
+	}
+
+	// getId() Method
 	PyDoc_STRVAR(getId__doc__,
 		"getId() -- Returns the control's current id as an integer.\n");
-	PyObject* Control_GetId(Control *self, PyObject *args)
+
+	PyObject* Control_GetId(Control* self, PyObject* args)
 	{
 		return Py_BuildValue((char*)"i", self->iControlId);
 	}
 
-	// getPosition
+	// getPosition() Method
 	PyDoc_STRVAR(getPosition__doc__,
 		"getPosition() -- Returns the control's current position as a x,y integer tuple.\n");
-	PyObject* Control_GetPosition(Control *self, PyObject *args)
+
+	PyObject* Control_GetPosition(Control* self, PyObject* args)
 	{
-		return Py_BuildValue((char*)"(ii)", self->dwPosX, self->dwPosY);
+		return Py_BuildValue((char*)"(ll)", self->dwPosX, self->dwPosY);
 	}
 
-	// getWidth
-	PyDoc_STRVAR(getWidth__doc__,
-		"getWidth() -- Returns the control's current width as an integer.\n");
-	PyObject* Control_GetWidth(Control *self, PyObject *args)
-	{
-		return Py_BuildValue((char*)"i", self->dwWidth);
-	}
-
-	// getHeight
+	// getHeight() Method
 	PyDoc_STRVAR(getHeight__doc__,
 		"getHeight() -- Returns the control's current height as an integer.\n");
-	PyObject* Control_GetHeight(Control *self, PyObject *args)
+
+	PyObject* Control_GetHeight(Control* self, PyObject* args)
 	{
-		return Py_BuildValue((char*)"i", self->dwHeight);
+		return Py_BuildValue((char*)"l", self->dwHeight);
 	}
 
-	// setEnabled
+	// getWidth() Method
+	PyDoc_STRVAR(getWidth__doc__,
+		"getWidth() -- Returns the control's current width as an integer.\n");
+
+	PyObject* Control_GetWidth(Control* self, PyObject* args)
+	{
+		return Py_BuildValue((char*)"l", self->dwWidth);
+	}
+
+	// setEnabled() Method
 	PyDoc_STRVAR(setEnabled__doc__,
 		"setEnabled(enabled) -- Set's the control's enabled/disabled state.\n"
 		"\n"
 		"enabled        : bool - True=enabled / False=disabled.\n");
-	PyObject* Control_SetEnabled(Control *self, PyObject *args)
+
+	PyObject* Control_SetEnabled(Control* self, PyObject* args)
 	{
 		char enabled;
 		if (!PyArg_ParseTuple(args, (char*)"b", &enabled)) return NULL;
-		// TODO: Set enabled state on GUI control when available
-		Py_RETURN_NONE;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)   self->pGUIControl->SetEnabled(0 != enabled);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// setVisible
+	// setVisible() Method
 	PyDoc_STRVAR(setVisible__doc__,
 		"setVisible(visible) -- Set's the control's visible/hidden state.\n"
 		"\n"
 		"visible        : bool - True=visible / False=hidden.\n");
-	PyObject* Control_SetVisible(Control *self, PyObject *args)
+
+	PyObject* Control_SetVisible(Control* self, PyObject* args)
 	{
 		char visible;
 		if (!PyArg_ParseTuple(args, (char*)"b", &visible)) return NULL;
-		// TODO: Set visible state on GUI control when available
-		Py_RETURN_NONE;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			self->pGUIControl->SetVisible(0 != visible);
+		}
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// setPosition
+	// setVisibleCondition() Method
+	PyDoc_STRVAR(setVisibleCondition__doc__,
+		"setVisibleCondition(visible[,allowHiddenFocus]) -- Set's the control's visible condition.\n"
+		"    Allows XBMC to control the visible status of the control.\n"
+		"\n"
+		"visible          : string - Visible condition.\n"
+		"allowHiddenFocus : bool - True=gains focus even if hidden.\n"
+		"\n"
+		"List of Conditions - http://xbmc.org/wiki/index.php?title=List_of_Boolean_Conditions \n"
+		"\n"
+		"example:\n"
+		"  - self.button.setVisibleCondition('[Control.IsVisible(41) + !Control.IsVisible(12)]', True)\n");
+
+	PyObject* Control_SetVisibleCondition(Control* self, PyObject* args)
+	{
+		char *cVisible = NULL;
+		char bHidden = false;
+
+		if (!PyArg_ParseTuple(args, (char*)"s|b", &cVisible, &bHidden)) return NULL;
+
+		int ret = g_infoManager.TranslateString(cVisible);
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			self->pGUIControl->SetVisibleCondition(ret, CGUIInfoBool(0 != bHidden));
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// setEnableCondition() Method
+	PyDoc_STRVAR(setEnableCondition__doc__,
+		"setEnableCondition(enable) -- Set's the control's enabled condition.\n"
+		"    Allows XBMC to control the enabled status of the control.\n"
+		"\n"
+		"enable           : string - Enable condition.\n"
+		"\n"
+		"List of Conditions - http://xbmc.org/wiki/index.php?title=List_of_Boolean_Conditions \n"
+		"\n"
+		"example:\n"
+		"  - self.button.setEnableCondition('System.InternetState')\n");
+
+	PyObject* Control_SetEnableCondition(Control* self, PyObject* args)
+	{
+		char *cEnable = NULL;
+
+		if (!PyArg_ParseTuple(args, (char*)"s", &cEnable)) return NULL;
+
+		int ret = g_infoManager.TranslateString(cEnable);
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			self->pGUIControl->SetEnableCondition(ret);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// setAnimations() Method
+	PyDoc_STRVAR(setAnimations__doc__,
+		"setAnimations([(event, attr,)*]) -- Set's the control's animations.\n"
+		"\n"
+		"[(event,attr,)*] : list - A list of tuples consisting of event and attributes pairs.\n"
+		"  - event        : string - The event to animate.\n"
+		"  - attr         : string - The whole attribute string separated by spaces.\n"
+		"\n"
+		"Animating your skin - http://xbmc.org/wiki/?title=Animating_Your_Skin \n"
+		"\n"
+		"example:\n"
+		"  - self.button.setAnimations([('focus', 'effect=zoom end=90,247,220,56 time=0',)])\n");
+
+	PyObject* Control_SetAnimations(Control* self, PyObject* args)
+	{
+		PyObject *pList = NULL;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pList) || pList == NULL || !PyObject_TypeCheck(pList, &PyList_Type))
+		{
+			PyErr_SetString(PyExc_TypeError, "Object should be of type List");
+			return NULL;
+		}
+
+		TiXmlDocument xmlDoc;
+		TiXmlElement xmlRootElement("control");
+		TiXmlNode *pRoot = xmlDoc.InsertEndChild(xmlRootElement);
+		if (!pRoot)
+		{
+			PyErr_SetString(PyExc_TypeError, "TiXmlNode creation error");
+			return NULL;
+		}
+		vector<CAnimation> animations;
+		for (int anim = 0; anim < PyList_Size(pList); anim++)
+		{
+			PyObject *pTuple = NULL;
+			char *cEvent = NULL;
+			char *cAttr = NULL;
+			pTuple = PyList_GetItem(pList, anim);
+			if (pTuple == NULL || !PyObject_TypeCheck(pTuple, &PyTuple_Type))
+			{
+				PyErr_SetString(PyExc_TypeError, "List must only contain tuples");
+				return NULL;
+			}
+			if (!PyArg_ParseTuple(pTuple, (char*)"ss", &cEvent, &cAttr))
+			{
+				PyErr_SetString(PyExc_TypeError, "Error unpacking tuple found in list");
+				return NULL;
+			}
+
+			if (NULL != cAttr && NULL != cEvent)
+			{
+				TiXmlElement pNode("animation");
+				CStdStringArray attrs;
+				CStringUtils::SplitString(cAttr, " ", attrs);
+				for (unsigned int i = 0; i < attrs.size(); i++)
+				{
+					CStdStringArray attrs2;
+					CStringUtils::SplitString(attrs[i], "=", attrs2);
+					if (attrs2.size() == 2)
+						pNode.SetAttribute(attrs2[0], attrs2[1]);
+				}
+				TiXmlText value(cEvent);
+				pNode.InsertEndChild(value);
+				pRoot->InsertEndChild(pNode);
+			}
+		}
+
+		//bool ret = xmlDoc.SaveFile("special://profile/test.txt");
+
+		const FRECT animRect = { (float)self->dwPosX, (float)self->dwPosY, (float)self->dwWidth, (float)self->dwHeight };
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			CGUIControlFactory::GetAnimations(pRoot, animRect, animations);
+			self->pGUIControl->SetAnimations(animations);
+		}
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// setPosition() Method
 	PyDoc_STRVAR(setPosition__doc__,
 		"setPosition(x, y) -- Set's the control's position.\n"
 		"\n"
 		"x              : integer - x coordinate of control.\n"
 		"y              : integer - y coordinate of control.\n");
-	PyObject* Control_SetPosition(Control *self, PyObject *args)
+
+	PyObject* Control_SetPosition(Control* self, PyObject* args)
 	{
-		if (!PyArg_ParseTuple(args, (char*)"ii", &self->dwPosX, &self->dwPosY)) return NULL;
-		// TODO: Update GUI control position when available
-		Py_RETURN_NONE;
+		if (!PyArg_ParseTuple(args, (char*)"ll", &self->dwPosX, &self->dwPosY)) return NULL;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetPosition((float)self->dwPosX, (float)self->dwPosY);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// setWidth
+	// setWidth() Method
 	PyDoc_STRVAR(setWidth__doc__,
 		"setWidth(width) -- Set's the control's width.\n"
 		"\n"
 		"width          : integer - width of control.\n");
-	PyObject* Control_SetWidth(Control *self, PyObject *args)
+
+	PyObject* Control_SetWidth(Control* self, PyObject* args)
 	{
-		if (!PyArg_ParseTuple(args, (char*)"i", &self->dwWidth)) return NULL;
-		// TODO: Update GUI control width when available
-		Py_RETURN_NONE;
+		if (!PyArg_ParseTuple(args, (char*)"l", &self->dwWidth)) return NULL;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetWidth((float)self->dwWidth);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// setHeight
+	// setHeight() Method
 	PyDoc_STRVAR(setHeight__doc__,
 		"setHeight(height) -- Set's the control's height.\n"
 		"\n"
 		"height         : integer - height of control.\n");
-	PyObject* Control_SetHeight(Control *self, PyObject *args)
+
+	PyObject* Control_SetHeight(Control* self, PyObject* args)
 	{
-		if (!PyArg_ParseTuple(args, (char*)"i", &self->dwHeight)) return NULL;
-		// TODO: Update GUI control height when available
-		Py_RETURN_NONE;
+		if (!PyArg_ParseTuple(args, (char*)"l", &self->dwHeight)) return NULL;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetHeight((float)self->dwHeight);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// setNavigation
+	// setNavigation() Method
 	PyDoc_STRVAR(setNavigation__doc__,
 		"setNavigation(up, down, left, right) -- Set's the control's navigation.\n"
 		"\n"
@@ -138,74 +379,176 @@ namespace PYXBMC
 		"down           : control object - control to navigate to on down.\n"
 		"left           : control object - control to navigate to on left.\n"
 		"right          : control object - control to navigate to on right.\n");
-	PyObject* Control_SetNavigation(Control *self, PyObject *args)
+
+	PyObject* Control_SetNavigation(Control* self, PyObject* args)
 	{
-		Control *pUp, *pDown, *pLeft, *pRight;
-		if (!PyArg_ParseTuple(args, (char*)"O!O!O!O!",
-			&Control_Type, &pUp,
-			&Control_Type, &pDown,
-			&Control_Type, &pLeft,
-			&Control_Type, &pRight)) return NULL;
+		Control* pUpControl = NULL;
+		Control* pDownControl = NULL;
+		Control* pLeftControl = NULL;
+		Control* pRightControl = NULL;
 
-		self->iControlUp = pUp->iControlId;
-		self->iControlDown = pDown->iControlId;
-		self->iControlLeft = pLeft->iControlId;
-		self->iControlRight = pRight->iControlId;
+		if (!PyArg_ParseTuple(args, (char*)"OOOO", &pUpControl, &pDownControl, &pLeftControl, &pRightControl)) return NULL;
 
-		Py_RETURN_NONE;
+		// type checking, objects should be of type Control
+		if(!(Control_Check(pUpControl) &&  Control_Check(pDownControl) &&
+			Control_Check(pLeftControl) && Control_Check(pRightControl)))
+		{
+			PyErr_SetString(PyExc_TypeError, "Objects should be of type Control");
+			return NULL;
+		}
+		if(self->iControlId == 0)
+		{
+			PyErr_SetString(PyExc_ReferenceError, "Control has to be added to a window first");
+			return NULL;
+		}
+
+		self->iControlUp = pUpControl->iControlId;
+		self->iControlDown = pDownControl->iControlId;
+		self->iControlLeft = pLeftControl->iControlId;
+		self->iControlRight = pRightControl->iControlId;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetNavigation(
+			self->iControlUp,self->iControlDown,self->iControlLeft,self->iControlRight);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// controlUp
+	// controlUp() Method
 	PyDoc_STRVAR(controlUp__doc__,
 		"controlUp(control) -- Set's the control that is navigated to on up.\n");
-	PyObject* Control_ControlUp(Control *self, PyObject *args)
+
+	PyObject* Control_ControlUp(Control* self, PyObject* args)
 	{
-		Control *pControl;
-		if (!PyArg_ParseTuple(args, (char*)"O!", &Control_Type, &pControl)) return NULL;
+		Control* pControl;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pControl)) return NULL;
+		// type checking, object should be of type Control
+		if(!Control_Check(pControl))
+		{
+			PyErr_SetString(PyExc_TypeError, "Object should be of type Control");
+			return NULL;
+		}
+		if(self->iControlId == 0)
+		{
+			PyErr_SetString(PyExc_ReferenceError, "Control has to be added to a window first");
+			return NULL;
+		}
+
 		self->iControlUp = pControl->iControlId;
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetNavigation(
+			self->iControlUp,self->iControlDown,self->iControlLeft,self->iControlRight);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// controlDown
+	// controlDown() Method
 	PyDoc_STRVAR(controlDown__doc__,
 		"controlDown(control) -- Set's the control that is navigated to on down.\n");
-	PyObject* Control_ControlDown(Control *self, PyObject *args)
+
+	PyObject* Control_ControlDown(Control* self, PyObject* args)
 	{
-		Control *pControl;
-		if (!PyArg_ParseTuple(args, (char*)"O!", &Control_Type, &pControl)) return NULL;
+		Control* pControl;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pControl)) return NULL;
+		// type checking, object should be of type Control
+		if (!Control_Check(pControl))
+		{
+			PyErr_SetString(PyExc_TypeError, "Object should be of type Control");
+			return NULL;
+		}
+		if(self->iControlId == 0)
+		{
+			PyErr_SetString(PyExc_ReferenceError, "Control has to be added to a window first");
+			return NULL;
+		}
+
 		self->iControlDown = pControl->iControlId;
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetNavigation(
+			self->iControlUp,self->iControlDown,self->iControlLeft,self->iControlRight);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// controlLeft
+	// controlLeft() Method
 	PyDoc_STRVAR(controlLeft__doc__,
 		"controlLeft(control) -- Set's the control that is navigated to on left.\n");
-	PyObject* Control_ControlLeft(Control *self, PyObject *args)
+
+	PyObject* Control_ControlLeft(Control* self, PyObject* args)
 	{
-		Control *pControl;
-		if (!PyArg_ParseTuple(args, (char*)"O!", &Control_Type, &pControl)) return NULL;
+		Control* pControl;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pControl)) return NULL;
+		// type checking, object should be of type Control
+		if (!Control_Check(pControl))
+		{
+			PyErr_SetString(PyExc_TypeError, "Object should be of type Control");
+			return NULL;
+		}
+		if(self->iControlId == 0)
+		{
+			PyErr_SetString(PyExc_ReferenceError, "Control has to be added to a window first");
+			return NULL;
+		}
+
 		self->iControlLeft = pControl->iControlId;
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			self->pGUIControl->SetNavigation(self->iControlUp, self->iControlDown,
+				self->iControlLeft,self->iControlRight);
+		}
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
-	// controlRight
+	// controlRight() Method
 	PyDoc_STRVAR(controlRight__doc__,
 		"controlRight(control) -- Set's the control that is navigated to on right.\n");
-	PyObject* Control_ControlRight(Control *self, PyObject *args)
+
+	PyObject* Control_ControlRight(Control* self, PyObject* args)
 	{
-		Control *pControl;
-		if (!PyArg_ParseTuple(args, (char*)"O!", &Control_Type, &pControl)) return NULL;
+		Control* pControl;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pControl)) return NULL;
+		// type checking, object should be of type Control
+		if (!Control_Check(pControl))
+		{
+			PyErr_SetString(PyExc_TypeError, "Object should be of type Control");
+			return NULL;
+		}
+		if(self->iControlId == 0)
+		{
+			PyErr_SetString(PyExc_ReferenceError, "Control has to be added to a window first");
+			return NULL;
+		}
+
 		self->iControlRight = pControl->iControlId;
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (self->pGUIControl) self->pGUIControl->SetNavigation(self->iControlUp,
+			self->iControlDown,self->iControlLeft,self->iControlRight);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyMethodDef Control_methods[] = {
 		{(char*)"getId", (PyCFunction)Control_GetId, METH_VARARGS, getId__doc__},
 		{(char*)"getPosition", (PyCFunction)Control_GetPosition, METH_VARARGS, getPosition__doc__},
-		{(char*)"getWidth", (PyCFunction)Control_GetWidth, METH_VARARGS, getWidth__doc__},
 		{(char*)"getHeight", (PyCFunction)Control_GetHeight, METH_VARARGS, getHeight__doc__},
+		{(char*)"getWidth", (PyCFunction)Control_GetWidth, METH_VARARGS, getWidth__doc__},
 		{(char*)"setEnabled", (PyCFunction)Control_SetEnabled, METH_VARARGS, setEnabled__doc__},
+		{(char*)"setEnableCondition", (PyCFunction)Control_SetEnableCondition, METH_VARARGS, setEnableCondition__doc__},
 		{(char*)"setVisible", (PyCFunction)Control_SetVisible, METH_VARARGS, setVisible__doc__},
+		{(char*)"setVisibleCondition", (PyCFunction)Control_SetVisibleCondition, METH_VARARGS, setVisibleCondition__doc__},
+		{(char*)"setAnimations", (PyCFunction)Control_SetAnimations, METH_VARARGS, setAnimations__doc__},
 		{(char*)"setPosition", (PyCFunction)Control_SetPosition, METH_VARARGS, setPosition__doc__},
 		{(char*)"setWidth", (PyCFunction)Control_SetWidth, METH_VARARGS, setWidth__doc__},
 		{(char*)"setHeight", (PyCFunction)Control_SetHeight, METH_VARARGS, setHeight__doc__},
@@ -230,12 +573,13 @@ namespace PYXBMC
 
 		Control_Type.tp_name = (char*)"xbmcgui.Control";
 		Control_Type.tp_basicsize = sizeof(Control);
-		Control_Type.tp_dealloc = (destructor)Control_Dealloc;
+		Control_Type.tp_dealloc = 0;
+		Control_Type.tp_richcompare = (richcmpfunc)Control_RichCompare;
 		Control_Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
 		Control_Type.tp_doc = control__doc__;
 		Control_Type.tp_methods = Control_methods;
 		Control_Type.tp_base = 0;
-		Control_Type.tp_new = PyType_GenericNew;
+		Control_Type.tp_new = 0;
 	}
 }
 

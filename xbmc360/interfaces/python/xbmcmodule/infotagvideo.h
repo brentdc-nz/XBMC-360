@@ -21,7 +21,7 @@
  */
 
 #include "Python.h"
-#include <string>
+#include "video\VideoInfoTag.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,29 +31,11 @@ namespace PYXBMC
 {
 	typedef struct {
 		PyObject_HEAD
-		std::string director;
-		std::string writingCredits;
-		std::string genre;
-		std::string tagLine;
-		std::string plotOutline;
-		std::string plot;
-		std::string pictureURL;
-		std::string title;
-		std::string originalTitle;
-		std::string votes;
-		std::string cast;
-		std::string file;
-		std::string path;
-		std::string IMDBNumber;
-		int year;
-		float rating;
-		std::string premiered;
-		std::string firstAired;
-		int playCount;
-		std::string lastPlayed;
+		CVideoInfoTag infoTag;
 	} InfoTagVideo;
 
 	extern PyTypeObject InfoTagVideo_Type;
+	extern InfoTagVideo* InfoTagVideo_FromCVideoInfoTag(const CVideoInfoTag& infoTag);
 
 	void initInfoTagVideo_Type();
 }

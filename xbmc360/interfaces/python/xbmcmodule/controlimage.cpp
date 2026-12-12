@@ -20,6 +20,7 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIImage.h"
 
 using namespace std;
 
@@ -31,33 +32,40 @@ namespace PYXBMC
 {
 	PyObject* ControlImage_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
+		static const char *keywords[] = {
+			"x", "y", "width", "height", "filename", "aspectRatio", "colorDiffuse", NULL };
 		ControlImage *self;
-		static const char *keywords[] = { "x", "y", "width", "height", "filename",
-			"aspectRatio", "colorDiffuse", NULL };
-
-		char *cFileName = NULL;
-		char *cColorDiffuse = NULL;
+		char *cImage = NULL;
+		char *cColorDiffuse = NULL;//"0xFFFFFFFF";
 
 		self = (ControlImage*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
 		new(&self->strFileName) string();
 
-		self->aspectRatio = 0;
-		self->colorDiffuse = 0;
-
+		//if (!PyArg_ParseTuple(args, "lllls|l", &self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
+		//  &cImage, &self->aspectRatio)) return NULL;
+		// parse arguments to constructor
 		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiiis|is", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
-			&cFileName, &self->aspectRatio, &cColorDiffuse))
+			args, kwds,
+			(char*)"lllls|ls",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
+			&cImage,
+			&self->aspectRatio,
+			&cColorDiffuse ))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
 			return NULL;
 		}
 
-		self->strFileName = cFileName ? cFileName : "";
-		if (cColorDiffuse) self->colorDiffuse = (color_t)strtoul(cColorDiffuse, NULL, 16);
+		// check if filename exists
+		self->strFileName = cImage;
+		if (cColorDiffuse) sscanf(cColorDiffuse, "%x", &self->colorDiffuse);
+		else self->colorDiffuse = 0;
 
-		self->pGUIControl = NULL;
 		return (PyObject*)self;
 	}
 
@@ -67,28 +75,63 @@ namespace PYXBMC
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	CGUIControl* ControlImage_Create(ControlImage* pControl)
+	{
+		pControl->pGUIControl = new CGUIImage(pControl->iParentId, pControl->iControlId,
+			(float)pControl->dwPosX, (float)pControl->dwPosY, (float)pControl->dwWidth, (float)pControl->dwHeight,
+			(CStdString)pControl->strFileName);
+
+		if (pControl->pGUIControl && pControl->aspectRatio <= CAspectRatio::AR_KEEP)
+			((CGUIImage *)pControl->pGUIControl)->SetAspectRatio((CAspectRatio::ASPECT_RATIO)pControl->aspectRatio);
+
+		if (pControl->pGUIControl && pControl->colorDiffuse)
+			((CGUIImage *)pControl->pGUIControl)->SetColorDiffuse(pControl->colorDiffuse);
+
+		return pControl->pGUIControl;
+	}
+
+
 	PyDoc_STRVAR(setImage__doc__,
 		"setImage(filename) -- Changes the image.\n");
+
 	PyObject* ControlImage_SetImage(ControlImage *self, PyObject *args)
 	{
-		char *cFileName = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"s", &cFileName)) return NULL;
+		char *cImage = NULL;
 
-		self->strFileName = cFileName ? cFileName : "";
-		// TODO: Update GUI control when available
-		Py_RETURN_NONE;
+		if (!PyArg_ParseTuple(args, (char*)"s", &cImage)) return NULL;
+
+		self->strFileName = cImage;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			((CGUIImage*)self->pGUIControl)->SetFileName(self->strFileName);
+
+		PyXBMCGUIUnlock();
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyDoc_STRVAR(setColorDiffuse__doc__,
 		"setColorDiffuse(color) -- Changes the images color diffuse.\n");
+
 	PyObject* ControlImage_SetColorDiffuse(ControlImage *self, PyObject *args)
 	{
-		char *cColor = NULL;
-		if (!PyArg_ParseTuple(args, (char*)"s", &cColor)) return NULL;
-		if (cColor) self->colorDiffuse = (color_t)strtoul(cColor, NULL, 16);
-		// TODO: Update GUI control when available
-		Py_RETURN_NONE;
+		char *cColorDiffuse = NULL;
+
+		if (!PyArg_ParseTuple(args, (char*)"s", &cColorDiffuse)) return NULL;
+
+		if (cColorDiffuse) sscanf(cColorDiffuse, "%x", &self->colorDiffuse);
+		else self->colorDiffuse = 0;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			((CGUIImage*)self->pGUIControl)->SetColorDiffuse(self->colorDiffuse);
+
+		PyXBMCGUIUnlock();
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
+
 
 	PyMethodDef ControlImage_methods[] = {
 		{(char*)"setImage", (PyCFunction)ControlImage_SetImage, METH_VARARGS, setImage__doc__},

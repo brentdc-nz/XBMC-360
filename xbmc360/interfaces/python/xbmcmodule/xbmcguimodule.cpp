@@ -27,6 +27,7 @@
 #include "window.h"
 #include "dialog.h"
 #include "winxml.h"
+#include "guilib\GUIWindowManager.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,8 +41,10 @@ namespace PYXBMC
 // =========================================================================
 static PyObject* XBMCGUI_GetCurrentWindowId(PyObject* self, PyObject* args)
 {
-	// TODO: implement via g_windowManager.GetActiveWindow()
-	return PyLong_FromLong(0);
+	PyXBMCGUILock();
+	int id = g_windowManager.GetActiveWindow();
+	PyXBMCGUIUnlock();
+	return Py_BuildValue((char*)"i", id);
 }
 
 // =========================================================================
@@ -49,8 +52,10 @@ static PyObject* XBMCGUI_GetCurrentWindowId(PyObject* self, PyObject* args)
 // =========================================================================
 static PyObject* XBMCGUI_GetCurrentWindowDialogId(PyObject* self, PyObject* args)
 {
-	// TODO: implement
-	return PyLong_FromLong(0);
+	PyXBMCGUILock();
+	int id = g_windowManager.GetTopMostModalDialogID();
+	PyXBMCGUIUnlock();
+	return Py_BuildValue((char*)"i", id);
 }
 
 // =========================================================================

@@ -121,6 +121,12 @@ bool URIUtils::IsMultiPath(const CStdString& strPath)
 	return strPath.Left(10).Equals("multipath:");
 }
 
+bool URIUtils::IsPlugin(const CStdString& strFile)
+{
+	CURL url(strFile);
+	return url.GetProtocol().Equals("plugin");
+}
+
 bool URIUtils::IsStack(const CStdString& strFile)
 {
 	return strFile.Left(6).Equals("stack:");

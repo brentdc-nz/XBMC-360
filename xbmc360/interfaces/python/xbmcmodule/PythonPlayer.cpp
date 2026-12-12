@@ -34,35 +34,35 @@ CPythonPlayer::~CPythonPlayer(void)
 void CPythonPlayer::OnPlayBackStarted()
 {
 	Py_INCREF(pCallback);
-	Py_AddPendingCall(Py_XBMC_Event_OnPlayBackStarted, pCallback);
+	g_pythonParser.AddPendingCall(Py_XBMC_Event_OnPlayBackStarted, pCallback);
 	g_pythonParser.PulseGlobalEvent();
 }
 
 void CPythonPlayer::OnPlayBackEnded()
 {
 	Py_INCREF(pCallback);
-	Py_AddPendingCall(Py_XBMC_Event_OnPlayBackEnded, pCallback);
+	g_pythonParser.AddPendingCall(Py_XBMC_Event_OnPlayBackEnded, pCallback);
 	g_pythonParser.PulseGlobalEvent();
 }
 
 void CPythonPlayer::OnPlayBackStopped()
 {
 	Py_INCREF(pCallback);
-	Py_AddPendingCall(Py_XBMC_Event_OnPlayBackStopped, pCallback);
+	g_pythonParser.AddPendingCall(Py_XBMC_Event_OnPlayBackStopped, pCallback);
 	g_pythonParser.PulseGlobalEvent();
 }
 
 void CPythonPlayer::OnPlayBackPaused()
 {
 	Py_INCREF(pCallback);
-	Py_AddPendingCall(Py_XBMC_Event_OnPlayBackPaused, pCallback);
+	g_pythonParser.AddPendingCall(Py_XBMC_Event_OnPlayBackPaused, pCallback);
 	g_pythonParser.PulseGlobalEvent();
 }
 
 void CPythonPlayer::OnPlayBackResumed()
 {
 	Py_INCREF(pCallback);
-	Py_AddPendingCall(Py_XBMC_Event_OnPlayBackResumed, pCallback);
+	g_pythonParser.AddPendingCall(Py_XBMC_Event_OnPlayBackResumed, pCallback);
 	g_pythonParser.PulseGlobalEvent();
 }
 

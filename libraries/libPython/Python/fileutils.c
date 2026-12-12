@@ -18,6 +18,17 @@
 #include <fcntl.h>
 #endif /* HAVE_FCNTL_H */
 
+#ifdef _XBOX
+/* The POSIX names open(), close() and dup() are only weak aliases in the Xbox
+   360 CRT (OLDNAMES.lib). If any other library in the link defines them - the
+   network stack defines close() for sockets - then that one wins, and a file
+   descriptor ends up in closesocket(). Call the runtime's own names instead,
+   as _Py_read() and _Py_write() in this file already do. */
+#define open(path, flags, ...) _open(path, flags, __VA_ARGS__)
+#define close(fd)              _close(fd)
+#define dup(fd)                _dup(fd)
+#endif
+
 #ifdef __APPLE__
 extern wchar_t* _Py_DecodeUTF8_surrogateescape(const char *s, Py_ssize_t size);
 #endif

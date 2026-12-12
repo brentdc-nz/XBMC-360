@@ -4,6 +4,7 @@
 #include "PlayListPlayer.h"
 #include "xbox\XBKernalExports.h"
 #include "interfaces\Builtins.h"
+#include "interfaces\python\XBPython.h"
 #include "guilib\GUIWindowManager.h"
 
 using namespace std;
@@ -174,6 +175,16 @@ void CApplicationMessenger::ProcessMessage(ThreadMessage *pMsg)
 		case TMSG_SWITCHTOFULLSCREEN:
 			if( g_windowManager.GetActiveWindow() != WINDOW_FULLSCREEN_VIDEO )
 				g_application.SwitchToFullScreen();
+		break;
+
+		case TMSG_EXECUTE_SCRIPT:
+		{
+			unsigned int argc = 1;
+			char** argv = new char*[argc];
+			argv[0] = (char*)pMsg->strParam.c_str();
+			g_pythonParser.evalFile(argv[0], argc, (const char**)argv);
+			delete [] argv;
+		}
 		break;
 
 		case TMSG_EXECUTE_BUILT_IN:

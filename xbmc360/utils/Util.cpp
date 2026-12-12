@@ -322,6 +322,52 @@ bool CUtil::GetParentPath(const CStdString& strPath, CStdString& strParent)
 	return true;
 }
 
+CStdString CUtil::ValidatePath(const CStdString &path, bool bFixDoubleSlashes /* = false */)
+{
+	CStdString result = path;
+	
+	if (URIUtils::IsURL(path) &&
+		(path.Find('%') >= 0 ||
+		 path.Left(4).Equals("zip:") ||
+		 path.Left(4).Equals("rar:") ||
+		 path.Left(6).Equals("stack:") ||
+		 path.Left(10).Equals("multipath:") ))
+		return result;
+		
+	if (URIUtils::IsDOSPath(path))
+	{
+		result.Replace('/', '\\');
+		// The double slash correction should only be used when *absolutely*
+		// necessary! This applies to certain DLLs or use from Python DLLs/scripts
+		// that incorrectly generate double (back) slashes.
+		if (bFixDoubleSlashes)
+		{
+			for (int x = 1; x < result.GetLength() - 1; x++)
+			{
+				if (result[x] == '\\' && result[x+1] == '\\')
+					result.Delete(x);
+			}
+		}
+	}
+	else if (path.Find("://") >= 0 || path.Find(":\\\\") >= 0)
+	{
+		result.Replace('\\', '/');
+		// The double slash correction should only be used when *absolutely*
+		// necessary! This applies to certain DLLs or use from Python DLLs/scripts
+		// that incorrectly generate double (back) slashes.
+		if (bFixDoubleSlashes)
+		{
+			for (int x = 2; x < result.GetLength() - 1; x++)
+			{
+				if ( result[x] == '/' && result[x + 1] == '/' && !(result[x - 1] == ':' || (result[x - 1] == '/' && result[x - 2] == ':')) )
+					result.Delete(x);
+			}
+		}
+	}
+	
+	return result;
+}
+
 bool CUtil::HasSlashAtEnd(const CStdString& strFile)
 {
 	if(strFile.size() == 0)

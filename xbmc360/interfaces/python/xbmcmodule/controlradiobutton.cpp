@@ -20,6 +20,8 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIRadioButtonControl.h"
+#include "guilib\GUIFontManager.h"
 
 using namespace std;
 
@@ -29,27 +31,29 @@ extern "C" {
 
 namespace PYXBMC
 {
-	PyObject* ControlRadioButton_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	PyObject* ControlRadioButton_New(
+		PyTypeObject *type,
+		PyObject *args,
+		PyObject *kwds )
 	{
-		ControlRadioButton *self;
 		static const char *keywords[] = {
 			"x", "y", "width", "height", "label",
 			"focusTexture", "noFocusTexture",
 			"textOffsetX", "textOffsetY", "alignment",
-			"font", "textColor", "disabledColor", "angle",
-			"shadowColor", "focusedColor",
-			"radioFocusTexture", "radioNoFocusTexture", NULL };
+			"font", "textColor", "disabledColor", "angle", "shadowColor", "focusedColor",
+			"TextureRadioFocus", "TextureRadioNoFocus", NULL };
+		ControlRadioButton *self;
+		char* cFont = NULL;
+		char* cTextureFocus = NULL;
+		char* cTextureNoFocus = NULL;
+		char* cTextColor = NULL;
+		char* cDisabledColor = NULL;
+		char* cShadowColor = NULL;
+		char* cFocusedColor = NULL;
+		char* cTextureRadioFocus = NULL;
+		char* cTextureRadioNoFocus = NULL;
 
-		char *cFont = NULL;
-		char *cTextColor = NULL;
-		char *cDisabledColor = NULL;
-		char *cShadowColor = NULL;
-		char *cFocusedColor = NULL;
-		char *cTextureFocus = NULL;
-		char *cTextureNoFocus = NULL;
-		char *cTextureRadioFocus = NULL;
-		char *cTextureRadioNoFocus = NULL;
-		PyObject *pObjectText = NULL;
+		PyObject* pObjectText;
 
 		self = (ControlRadioButton*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
@@ -60,54 +64,70 @@ namespace PYXBMC
 		new(&self->strTextureRadioFocus) string();
 		new(&self->strTextureRadioNoFocus) string();
 
+		// set up default values in case they are not supplied
+		self->textOffsetX = CONTROL_TEXT_OFFSET_X;
+		self->textOffsetY = CONTROL_TEXT_OFFSET_Y;
+		self->align = (XBFONT_LEFT | XBFONT_CENTER_Y);
+		self->strFont = "font13";
 		self->textColor = 0xffffffff;
 		self->disabledColor = 0x60ffffff;
-		self->textOffsetX = 10;
-		self->textOffsetY = 2;
-		self->align = 0;
 		self->iAngle = 0;
 		self->shadowColor = 0;
 		self->focusedColor = 0xffffffff;
 
 		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiiiO|ssllIsssls ss", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
+			args,
+			kwds,
+			(char*)"llllO|sslllssslssss",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
 			&pObjectText,
-			&cTextureFocus, &cTextureNoFocus,
-			&self->textOffsetX, &self->textOffsetY, &self->align,
-			&cFont, &cTextColor, &cDisabledColor, &self->iAngle,
-			&cShadowColor, &cFocusedColor,
-			&cTextureRadioFocus, &cTextureRadioNoFocus))
+			&cTextureFocus,
+			&cTextureNoFocus,
+			&self->textOffsetX,
+			&self->textOffsetY,
+			&self->align,
+			&cFont,
+			&cTextColor,
+			&cDisabledColor,
+			&self->iAngle,
+			&cShadowColor,
+			&cFocusedColor,
+			&cTextureRadioFocus,
+			&cTextureRadioNoFocus))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
 			return NULL;
 		}
 
-		if (cFont) self->strFont = cFont;
-		else self->strFont = "font13";
-
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
-		if (cDisabledColor) self->disabledColor = (color_t)strtoul(cDisabledColor, NULL, 16);
-		if (cShadowColor) self->shadowColor = (color_t)strtoul(cShadowColor, NULL, 16);
-		if (cFocusedColor) self->focusedColor = (color_t)strtoul(cFocusedColor, NULL, 16);
-
-		self->strTextureFocus = cTextureFocus ? cTextureFocus :
-			PyXBMCGetDefaultImage((char*)"button", (char*)"texturefocus", (char*)"button-focus.png");
-		self->strTextureNoFocus = cTextureNoFocus ? cTextureNoFocus :
-			PyXBMCGetDefaultImage((char*)"button", (char*)"texturenofocus", (char*)"button-nofocus.jpg");
-		self->strTextureRadioFocus = cTextureRadioFocus ? cTextureRadioFocus :
-			PyXBMCGetDefaultImage((char*)"radiobutton", (char*)"texturefocus", (char*)"radiobutton-focus.png");
-		self->strTextureRadioNoFocus = cTextureRadioNoFocus ? cTextureRadioNoFocus :
-			PyXBMCGetDefaultImage((char*)"radiobutton", (char*)"texturenofocus", (char*)"radiobutton-nofocus.png");
-
-		if (pObjectText)
+		if (!PyXBMCGetUnicodeString(self->strText, pObjectText, 5))
 		{
-			string utf8String;
-			if (PyXBMCGetUnicodeString(utf8String, pObjectText, 5))
-				self->strText = utf8String;
+			Py_DECREF( self );
+			return NULL;
 		}
 
-		self->pGUIControl = NULL;
+		// if texture is supplied use it, else get default ones
+		self->strTextureFocus = cTextureFocus ?
+			cTextureFocus :
+			PyXBMCGetDefaultImage((char*)"radiobutton", (char*)"texturefocus", (char*)"radiobutton-focus.png");
+		self->strTextureNoFocus = cTextureNoFocus ?
+			cTextureNoFocus :
+			PyXBMCGetDefaultImage((char*)"radiobutton", (char*)"texturenofocus", (char*)"radiobutton-nofocus.jpg");
+		self->strTextureRadioFocus = cTextureRadioFocus ?
+			cTextureRadioFocus :
+			PyXBMCGetDefaultImage((char*)"radiobutton", (char*)"textureradiofocus", (char*)"radiobutton-focus.png");
+		self->strTextureRadioNoFocus = cTextureRadioNoFocus ?
+			cTextureRadioNoFocus :
+			PyXBMCGetDefaultImage((char*)"radiobutton", (char*)"textureradionofocus", (char*)"radiobutton-nofocus.jpg");
+
+		if (cFont) self->strFont = cFont;
+		if (cTextColor) sscanf( cTextColor, "%x", &self->textColor );
+		if (cDisabledColor) sscanf( cDisabledColor, "%x", &self->disabledColor );
+		if (cShadowColor) sscanf( cShadowColor, "%x", &self->shadowColor );
+		if (cFocusedColor) sscanf( cFocusedColor, "%x", &self->focusedColor );
 		return (PyObject*)self;
 	}
 
@@ -122,68 +142,184 @@ namespace PYXBMC
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	CGUIControl* ControlRadioButton_Create(ControlRadioButton* pControl)
+	{
+		CLabelInfo label;
+		label.font = g_fontManager.GetFont(pControl->strFont);
+		label.textColor = pControl->textColor;
+		label.disabledColor = pControl->disabledColor;
+		label.shadowColor = pControl->shadowColor;
+		label.focusedColor = pControl->focusedColor;
+		label.align = pControl->align;
+		label.offsetX = (float)pControl->textOffsetX;
+		label.offsetY = (float)pControl->textOffsetY;
+		label.angle = (float)-pControl->iAngle;
+		pControl->pGUIControl = new CGUIRadioButtonControl(
+			pControl->iParentId,
+			pControl->iControlId,
+			(float)pControl->dwPosX,
+			(float)pControl->dwPosY,
+			(float)pControl->dwWidth,
+			(float)pControl->dwHeight,
+			(CStdString)pControl->strTextureFocus,
+			(CStdString)pControl->strTextureNoFocus,
+			label,
+			(CStdString)pControl->strTextureRadioFocus,
+			(CStdString)pControl->strTextureRadioNoFocus);
+
+		CGUIRadioButtonControl* pGuiButtonControl =
+			(CGUIRadioButtonControl*)pControl->pGUIControl;
+
+		pGuiButtonControl->SetLabel(pControl->strText);
+
+		return pControl->pGUIControl;
+	}
+
+	// setSelected() Method
 	PyDoc_STRVAR(setSelected_radio__doc__,
 		"setSelected(selected) -- Sets the radio button's selected status.\n");
-	PyObject* ControlRadioButton_SetSelected(ControlRadioButton *self, PyObject *args)
+
+	PyObject* ControlRadioButton_SetSelected(ControlRadioButton *self, PyObject *args, PyObject *kwds)
 	{
-		char bOnOff = false;
-		if (!PyArg_ParseTuple(args, (char*)"b", &bOnOff)) return NULL;
-		// TODO: Set on GUI control when available
-		Py_RETURN_NONE;
+		static const char *keywords[] = {
+			"selected",
+			NULL};
+
+		char selected = false;
+
+		if (!PyArg_ParseTupleAndKeywords(
+			args,
+			kwds,
+			(char*)"b",
+			(char**)keywords,
+			&selected))
+		{
+			return NULL;
+		}
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			((CGUIRadioButtonControl*)self->pGUIControl)->SetSelected(0 != selected);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
+	// isSelected() Method
 	PyDoc_STRVAR(isSelected_radio__doc__,
 		"isSelected() -- Returns the radio button's selected status.\n");
-	PyObject* ControlRadioButton_IsSelected(ControlRadioButton *self)
+
+	PyObject* ControlRadioButton_IsSelected(ControlRadioButton *self, PyObject *args)
 	{
-		// TODO: Get from GUI control when available
-		Py_RETURN_FALSE;
+		bool isSelected = false;
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			isSelected = ((CGUIRadioButtonControl*)self->pGUIControl)->IsSelected();
+		PyXBMCGUIUnlock();
+
+		return Py_BuildValue((char*)"b", isSelected);
 	}
 
+	// setLabel() Method
 	PyDoc_STRVAR(setLabel_radio__doc__,
 		"setLabel(label[, font, textColor, disabledColor, shadowColor, focusedColor]) -- Set's the radio button text.\n");
+
 	PyObject* ControlRadioButton_SetLabel(ControlRadioButton *self, PyObject *args, PyObject *kwds)
 	{
-		static const char *keywords[] = { "label", "font", "textColor", "disabledColor", "shadowColor", "focusedColor", NULL };
-		PyObject *pObjectText = NULL;
+		static const char *keywords[] = {
+			"label",
+			"font",
+			"textColor",
+			"disabledColor",
+			"shadowColor",
+			"focusedColor",
+			NULL};
 		char *cFont = NULL;
 		char *cTextColor = NULL;
 		char *cDisabledColor = NULL;
 		char *cShadowColor = NULL;
 		char *cFocusedColor = NULL;
+		PyObject *pObjectText = NULL;
 
-		if (!PyArg_ParseTupleAndKeywords(args, kwds, (char*)"|Osssss", (char**)keywords,
-			&pObjectText, &cFont, &cTextColor, &cDisabledColor, &cShadowColor, &cFocusedColor))
+		if (!PyArg_ParseTupleAndKeywords(
+			args,
+			kwds,
+			(char*)"O|sssss",
+			(char**)keywords,
+			&pObjectText,
+			&cFont,
+			&cTextColor,
+			&cDisabledColor,
+			&cShadowColor,
+			&cFocusedColor))
+		{
 			return NULL;
+		}
 
-		string utf8String;
-		if (pObjectText && PyXBMCGetUnicodeString(utf8String, pObjectText, 1))
-			self->strText = utf8String;
+		if (!PyXBMCGetUnicodeString(self->strText, pObjectText, 1))
+		{
+			return NULL;
+		}
+
 		if (cFont) self->strFont = cFont;
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
-		if (cDisabledColor) self->disabledColor = (color_t)strtoul(cDisabledColor, NULL, 16);
-		if (cShadowColor) self->shadowColor = (color_t)strtoul(cShadowColor, NULL, 16);
-		if (cFocusedColor) self->focusedColor = (color_t)strtoul(cFocusedColor, NULL, 16);
+		if (cTextColor) sscanf(cTextColor, "%x", &self->textColor);
+		if (cDisabledColor) sscanf( cDisabledColor, "%x", &self->disabledColor );
+		if (cShadowColor) sscanf(cShadowColor, "%x", &self->shadowColor);
+		if (cFocusedColor) sscanf(cFocusedColor, "%x", &self->focusedColor);
 
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+		{
+			((CGUIRadioButtonControl*)self->pGUIControl)->PythonSetLabel(
+				self->strFont, self->strText, self->textColor, self->shadowColor, self->focusedColor );
+			((CGUIRadioButtonControl*)self->pGUIControl)->PythonSetDisabledColor(self->disabledColor);
+		}
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
+	// setRadioDimension() Method
 	PyDoc_STRVAR(setRadioDimension_radio__doc__,
 		"setRadioDimension([x, y, width, height]) -- Sets the radio button's radio texture's position and size.\n");
+
 	PyObject* ControlRadioButton_SetRadioDimension(ControlRadioButton *self, PyObject *args, PyObject *kwds)
 	{
-		static const char *keywords[] = { "x", "y", "width", "height", NULL };
-		int x = 0, y = 0, width = 0, height = 0;
-		if (!PyArg_ParseTupleAndKeywords(args, kwds, (char*)"|iiii", (char**)keywords,
-			&x, &y, &width, &height))
+		static const char *keywords[] = {
+			"x",
+			"y",
+			"width",
+			"height",
+			NULL};
+
+		if (!PyArg_ParseTupleAndKeywords(
+			args,
+			kwds,
+			(char*)"llll",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight))
+		{
 			return NULL;
-		// TODO: Set radio dimension on GUI control when available
-		Py_RETURN_NONE;
+		}
+
+		PyXBMCGUILock();
+		if (self->pGUIControl)
+			((CGUIRadioButtonControl*)self->pGUIControl)->SetRadioDimensions((float)self->dwPosX, (float)self->dwPosY, (float)self->dwWidth, (float)self->dwHeight);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
 	}
 
 	PyMethodDef ControlRadioButton_methods[] = {
-		{(char*)"setSelected", (PyCFunction)ControlRadioButton_SetSelected, METH_VARARGS, setSelected_radio__doc__},
-		{(char*)"isSelected", (PyCFunction)ControlRadioButton_IsSelected, METH_NOARGS, isSelected_radio__doc__},
+		{(char*)"setSelected", (PyCFunction)ControlRadioButton_SetSelected, METH_VARARGS|METH_KEYWORDS, setSelected_radio__doc__},
+		{(char*)"isSelected", (PyCFunction)ControlRadioButton_IsSelected, METH_VARARGS, isSelected_radio__doc__},
 		{(char*)"setLabel", (PyCFunction)ControlRadioButton_SetLabel, METH_VARARGS|METH_KEYWORDS, setLabel_radio__doc__},
 		{(char*)"setRadioDimension", (PyCFunction)ControlRadioButton_SetRadioDimension, METH_VARARGS|METH_KEYWORDS, setRadioDimension_radio__doc__},
 		{NULL, NULL, 0, NULL}

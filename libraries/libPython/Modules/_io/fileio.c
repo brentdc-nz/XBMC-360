@@ -35,6 +35,20 @@
 #include <windows.h>
 #endif
 
+#ifdef _XBOX
+/* The POSIX names read(), write(), close() and open() are only weak
+   aliases in the Xbox 360 CRT (OLDNAMES.lib). If any other library in the
+   link defines them - the network stack defines close() for sockets - then
+   that one wins, and closing a file ends up in closesocket(), which fails
+   with WSAENOTSOCK and leaves errno at 0 ("OSError: [Errno 0] Error").
+   Call the C runtime's own names instead, as this file already does for
+   _wopen, _lseeki64 and _setmode. */
+#define close(fd)          _close(fd)
+#define read(fd, buf, cnt) _read(fd, buf, cnt)
+#define write(fd, buf, cnt) _write(fd, buf, cnt)
+#define open(path, flags, mode) _open(path, flags, mode)
+#endif
+
 #if BUFSIZ < (8*1024)
 #define SMALLCHUNK (8*1024)
 #elif (BUFSIZ >= (2 << 25))
@@ -881,8 +895,9 @@ portable_lseek(int fd, PyObject *posobj, int whence)
         Py_END_ALLOW_THREADS
     } else
         res = -1;
-    if (res < 0)
+    if (res < 0) {
         return PyErr_SetFromErrno(PyExc_IOError);
+    }
 
 #if defined(HAVE_LARGEFILE_SUPPORT)
     return PyLong_FromLongLong(res);

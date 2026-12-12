@@ -21,7 +21,7 @@
  */
 
 #include "Python.h"
-#include <string>
+#include "music\tags\MusicInfoTag.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,25 +31,11 @@ namespace PYXBMC
 {
 	typedef struct {
 		PyObject_HEAD
-		std::string url;
-		std::string title;
-		std::string artist;
-		std::string album;
-		std::string albumArtist;
-		std::string genre;
-		int duration;
-		int track;
-		int disc;
-		std::string releaseDate;
-		int listeners;
-		int playCount;
-		std::string lastPlayed;
-		std::string comment;
-		std::string lyrics;
-		int rating;
+		MUSIC_INFO::CMusicInfoTag infoTag;
 	} InfoTagMusic;
 
 	extern PyTypeObject InfoTagMusic_Type;
+	extern InfoTagMusic* InfoTagMusic_FromCMusicInfoTag(const MUSIC_INFO::CMusicInfoTag& infoTag);
 
 	void initInfoTagMusic_Type();
 }

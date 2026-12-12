@@ -85,6 +85,7 @@ public:
 	std::map<int,RssSet> m_mapRssUrls;
 
 	CStdString GetUserDataFolder() const { return "D:\\UserData"; };
+	CStdString GetUserDataItem(const CStdString& strFile) const;
 	CStdString GetVideoThumbFolder() const { return "D:\\UserData\\Thumbnails\\Video"; };
 	CStdString GetMusicThumbFolder() const { return "D:\\UserData\\Thumbnails\\Music"; };
 	CStdString GetProgramThumbFolder() const { return "D:\\UserData\\Thumbnails\\Programs"; };
@@ -109,6 +110,7 @@ public:
 	int m_dynamicRangeCompressionLevel; // Measured in milliBels  0dB -> 30dB range.
 	int m_iPreMuteVolumeLevel; // Save the m_nVolumeLevel for proper restore
 	bool m_bMute;
+	bool m_bStartVideoWindowed; // one-shot: Start the next video inside the GUI instead of fullscreen
 
 	VECSOURCES m_programSources;
 	VECSOURCES m_pictureSources;

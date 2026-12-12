@@ -7,6 +7,7 @@
 #include "AdvancedSettings.h"
 #include "URL.h"
 #include "filesystem\File.h"
+#include "filesystem\Directory.h"
 #include "guilib\GUIInfoManager.h"
 
 class CSettings g_settings;
@@ -35,6 +36,7 @@ void CSettings::Initialize()
 	m_dynamicRangeCompressionLevel = 0;
 	m_iPreMuteVolumeLevel = 0;
 	m_bMute = false;
+	m_bStartVideoWindowed = false;
 
 	m_fZoomAmount = 1.0f;
 	m_fPixelRatio = 1.0f;
@@ -410,6 +412,20 @@ void CSettings::Clear()
 	m_skinBools.clear();
 	m_skinStrings.clear();
 	m_mapRssUrls.clear();
+}
+
+CStdString CSettings::GetUserDataItem(const CStdString& strFile) const
+{
+	CStdString folder;
+	folder = "special://profile/"+strFile;
+	
+	//Check if item exists in the profile
+	//(either for folder or for a file (depending on slashAtEnd of strFile)
+	//otherwise return path to masterprofile
+	if ( (URIUtils::HasSlashAtEnd(folder) && !XFILE::CDirectory::Exists(folder)) || !XFILE::CFile::Exists(folder))
+		folder = "special://masterprofile/"+strFile;
+	
+	return folder;
 }
 
 void CSettings::LoadRSSFeeds()

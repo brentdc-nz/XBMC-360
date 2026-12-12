@@ -20,6 +20,8 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUILabelControl.h"
+#include "guilib\GUIFontManager.h"
 
 using namespace std;
 
@@ -31,99 +33,136 @@ namespace PYXBMC
 {
 	PyObject* ControlLabel_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
-		ControlLabel *self;
 		static const char *keywords[] = {
-			"x", "y", "width", "height", "label",
-			"font", "textColor", "disabledColor", "alignment",
-			"hasPath", "angle", NULL };
+			"x", "y", "width", "height", "label", "font", "textColor",
+			"disabledColor", "alignment", "hasPath", "angle", NULL };
 
-		char* cFont = NULL;
-		char* cTextColor = NULL;
-		char* cDisabledColor = NULL;
-		PyObject* pObjectText = NULL;
+		ControlLabel *self;
+		char *cFont = NULL;
+		char *cTextColor = NULL;
+		char *cDisabledColor = NULL;
+		PyObject* pObjectText;
 		char bHasPath = false;
 
 		self = (ControlLabel*)type->tp_alloc(type, 0);
 		if (!self) return NULL;
-		new(&self->strFont) string();
 		new(&self->strText) string();
+		new(&self->strFont) string();
 
+		// set up default values in case they are not supplied
+		self->strFont = "font13";
 		self->textColor = 0xffffffff;
 		self->disabledColor = 0x60ffffff;
-		self->align = 0;
-		self->bHasPath = false;
+		self->align = XBFONT_LEFT;
 		self->iAngle = 0;
 
 		if (!PyArg_ParseTupleAndKeywords(
-			args, kwds, (char*)"iiiiO|sslbbi", (char**)keywords,
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight,
-			&pObjectText, &cFont, &cTextColor, &cDisabledColor,
-			&self->align, &bHasPath, &self->iAngle))
+			args,
+			kwds,
+			(char*)"llllO|ssslbl",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight,
+			&pObjectText,
+			&cFont,
+			&cTextColor,
+			&cDisabledColor,
+			&self->align,
+			&bHasPath,
+			&self->iAngle))
 		{
-			Py_DECREF(self);
+			Py_DECREF( self );
+			return NULL;
+		}
+		self->bHasPath = (0 != bHasPath);
+		if (!PyXBMCGetUnicodeString(self->strText, pObjectText, 5))
+		{
+			Py_DECREF( self );
 			return NULL;
 		}
 
-		self->bHasPath = (bHasPath != 0);
 		if (cFont) self->strFont = cFont;
-		else self->strFont = "font13";
-
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
-		if (cDisabledColor) self->disabledColor = (color_t)strtoul(cDisabledColor, NULL, 16);
-
-		if (pObjectText)
+		if (cTextColor) sscanf(cTextColor, "%x", &self->textColor);
+		if (cDisabledColor)
 		{
-			string utf8String;
-			if (PyXBMCGetUnicodeString(utf8String, pObjectText, 5))
-				self->strText = utf8String;
+			sscanf( cDisabledColor, "%x", &self->disabledColor );
 		}
 
-		self->pGUIControl = NULL;
 		return (PyObject*)self;
 	}
 
 	void ControlLabel_Dealloc(ControlLabel* self)
 	{
-		self->strFont.~string();
 		self->strText.~string();
+		self->strFont.~string();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
-	PyDoc_STRVAR(getLabel_label__doc__,
-		"getLabel() -- Returns the text value for this label.\n");
-	PyObject* ControlLabel_GetLabel(ControlLabel *self)
+	CGUIControl* ControlLabel_Create(ControlLabel* pControl)
 	{
-		return Py_BuildValue((char*)"s", self->strText.c_str());
+		CLabelInfo label;
+		label.font = g_fontManager.GetFont(pControl->strFont);
+		label.textColor = label.focusedColor = pControl->textColor;
+		label.disabledColor = pControl->disabledColor;
+		label.align = pControl->align;
+		label.angle = (float)-pControl->iAngle;
+		pControl->pGUIControl = new CGUILabelControl(
+			pControl->iParentId,
+			pControl->iControlId,
+			(float)pControl->dwPosX,
+			(float)pControl->dwPosY,
+			(float)pControl->dwWidth,
+			(float)pControl->dwHeight,
+			label,
+			false,
+			pControl->bHasPath);
+		((CGUILabelControl *)pControl->pGUIControl)->SetLabel(pControl->strText);
+		return pControl->pGUIControl;
 	}
 
+	// setLabel() Method
 	PyDoc_STRVAR(setLabel_label__doc__,
 		"setLabel(label[, font, textColor, disabledColor]) -- Set's text for this label.\n");
-	PyObject* ControlLabel_SetLabel(ControlLabel *self, PyObject *args, PyObject *kwds)
+
+	PyObject* ControlLabel_SetLabel(ControlLabel *self, PyObject *args)
 	{
-		static const char *keywords[] = { "label", "font", "textColor", "disabledColor", NULL };
-		PyObject* pObjectText = NULL;
-		char* cFont = NULL;
-		char* cTextColor = NULL;
-		char* cDisabledColor = NULL;
+		PyObject *pObjectText;
 
-		if (!PyArg_ParseTupleAndKeywords(args, kwds, (char*)"O|sss", (char**)keywords,
-			&pObjectText, &cFont, &cTextColor, &cDisabledColor))
-			return NULL;
+		if (!PyArg_ParseTuple(args, (char*)"O", &pObjectText))  return NULL;
+		if (!PyXBMCGetUnicodeString(self->strText, pObjectText, 1)) return NULL;
 
-		string utf8String;
-		if (pObjectText && PyXBMCGetUnicodeString(utf8String, pObjectText, 1))
-			self->strText = utf8String;
-		if (cFont) self->strFont = cFont;
-		if (cTextColor) self->textColor = (color_t)strtoul(cTextColor, NULL, 16);
-		if (cDisabledColor) self->disabledColor = (color_t)strtoul(cDisabledColor, NULL, 16);
+		ControlLabel *pControl = (ControlLabel*)self;
+		CGUIMessage msg(GUI_MSG_LABEL_SET, pControl->iParentId, pControl->iControlId);
+		msg.SetLabel(self->strText);
 
-		// TODO: Update GUI control when available
-		Py_RETURN_NONE;
+		PyXBMCGUILock();
+		if (pControl->pGUIControl) pControl->pGUIControl->OnMessage(msg);
+		PyXBMCGUIUnlock();
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+
+	// getLabel() Method
+	PyDoc_STRVAR(getLabel_label__doc__,
+		"getLabel() -- Returns the text value for this label.\n");
+
+	PyObject* ControlLabel_GetLabel(ControlLabel *self, PyObject *args)
+	{
+		if (!self->pGUIControl) return NULL;
+
+		PyXBMCGUILock();
+		const char *cLabel = self->strText.c_str();
+		PyXBMCGUIUnlock();
+
+		return Py_BuildValue((char*)"s", cLabel);
 	}
 
 	PyMethodDef ControlLabel_methods[] = {
-		{(char*)"getLabel", (PyCFunction)ControlLabel_GetLabel, METH_NOARGS, getLabel_label__doc__},
-		{(char*)"setLabel", (PyCFunction)ControlLabel_SetLabel, METH_VARARGS|METH_KEYWORDS, setLabel_label__doc__},
+		{(char*)"getLabel", (PyCFunction)ControlLabel_GetLabel, METH_VARARGS, getLabel_label__doc__},
+		{(char*)"setLabel", (PyCFunction)ControlLabel_SetLabel, METH_VARARGS, setLabel_label__doc__},
 		{NULL, NULL, 0, NULL}
 	};
 

@@ -43,6 +43,7 @@ public:
 	static bool IsURL(const CStdString& strFile);
 	static bool IsRemote(const CStdString& strFile);
 	static bool IsUPnP(const CStdString& strFile);
+	static bool IsPlugin(const CStdString& strFile);
 	static bool IsMultiPath(const CStdString& strPath);
 	static bool IsStack(const CStdString& strFile);
 	static bool IsRAR(const CStdString& strFile);

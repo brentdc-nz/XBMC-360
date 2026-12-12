@@ -21,34 +21,20 @@
  */
 
 #include "Python.h"
-#include <string>
-#include <map>
-
+#include "FileItem.h"
 #define ListItem_Check(op) PyObject_TypeCheck(op, &PYXBMC::ListItem_Type)
 #define ListItem_CheckExact(op) (Py_TYPE(op) == &PYXBMC::ListItem_Type)
-
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 namespace PYXBMC
 {
 	extern PyTypeObject ListItem_Type;
-
 	typedef struct {
 		PyObject_HEAD
-		std::string strLabel;
-		std::string strLabel2;
-		std::string strIconImage;
-		std::string strThumbnailImage;
-		std::string strPath;
-		bool bSelected;
-		std::map<std::string, std::string> infoLabels;
-		std::map<std::string, std::string> properties;
+		CFileItemPtr item;
 	} ListItem;
-
 	extern ListItem* ListItem_FromString(std::string strLabel);
-
 	void initListItem_Type();
 }
 

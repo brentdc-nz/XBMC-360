@@ -21,8 +21,22 @@
  */
 
 #include "Python.h"
+#include "guilib\GUIWindow.h"
 
-// TODO: #include "GUIWindow.h" - not yet available on Xbox 360
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+namespace PYXBMC
+{
+	// Action_FromAction() is defined in action.cpp. xbmc4xbox declares it in action.h; repeated
+	// here because the port's action.h does not (TODO: drop once action.h declares it).
+	PyObject* Action_FromAction(const CAction& action);
+}
+
+#ifdef __cplusplus
+}
+#endif
 
 class PyXBMCAction
 {
@@ -30,31 +44,25 @@ public:
 	int param;
 	PyObject* pCallbackWindow;
 	PyObject* pObject;
-	int controlId;
+	int controlId; // for XML window
 	PyXBMCAction() : param(0), pCallbackWindow(NULL), pObject(NULL), controlId(0) { }
 };
 
 int Py_XBMC_Event_OnAction(void* arg);
 int Py_XBMC_Event_OnControl(void* arg);
 
-// TODO: CGUIPythonWindow requires CGUIWindow base class (not yet ported)
-// Stubbed interface matching xbmc4xbox's class
-class CGUIPythonWindow // : public CGUIWindow
+class CGUIPythonWindow : public CGUIWindow
 {
 public:
 	CGUIPythonWindow(int id);
 	virtual ~CGUIPythonWindow(void);
-	// TODO: virtual bool OnMessage(CGUIMessage& message);
-	// TODO: virtual bool OnAction(const CAction &action);
-	// TODO: virtual bool OnBack(int actionID);
-	void SetCallbackWindow(PyObject *object);
-	void WaitForActionEvent(unsigned int timeout);
-	void PulseActionEvent();
-	int GetID() const { return m_iWindowId; }
-
+	virtual bool    OnMessage(CGUIMessage& message);
+	virtual bool    OnAction(const CAction &action);
+	virtual bool    OnBack(int actionID);
+	void             SetCallbackWindow(PyObject *object);
+	void             WaitForActionEvent(unsigned int timeout);
+	void             PulseActionEvent();
 protected:
-	PyObject* pCallbackWindow;
-	void* m_actionEvent; // TODO: HANDLE m_actionEvent;
-	int m_iWindowId;
-	bool m_loadOnDemand;
+	PyObject*        pCallbackWindow;
+	HANDLE           m_actionEvent;
 };

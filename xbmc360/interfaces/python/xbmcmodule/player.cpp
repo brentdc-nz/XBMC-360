@@ -22,8 +22,17 @@
 #include "ApplicationMessenger.h"
 #include "PlayListPlayer.h"
 #include "player.h"
+#include "pyplaylist.h"
 #include "FileItem.h"
+#include "guilib\GUIInfoManager.h"
+#include "infotagvideo.h"
+#include "infotagmusic.h"
+#include "listitem.h"
+#include "utils\LangCodeExpander.h"
+#include "Settings.h"
 #include "utils/log.h"
+
+using namespace MUSIC_INFO;
 
 #ifdef __cplusplus
 extern "C" {
@@ -104,6 +113,12 @@ PyObject* Player_Play(Player *self, PyObject *args, PyObject *kwds)
 		return NULL;
 	}
 
+	// set fullscreen or windowed
+	g_settings.m_bStartVideoWindowed = (0 != bWindowed);
+
+	// force a playercore before playing
+	g_application.m_eForcedNextPlayer = self->playerCore;
+
 	if (pObject == NULL)
 	{
 		// play current file in playlist
@@ -113,6 +128,19 @@ PyObject* Player_Play(Player *self, PyObject *args, PyObject *kwds)
 		}
 		g_application.getApplicationMessenger().PlayListPlayerPlay(
 			g_playlistPlayer.GetCurrentSong());
+	}
+	else if ((PyUnicode_Check(pObject) || PyBytes_Check(pObject)) && pObjectListItem != NULL && ListItem_CheckExact(pObjectListItem))
+	{
+		// an optional listitem was passed
+		ListItem* pListItem = NULL;
+		pListItem = (ListItem*)pObjectListItem;
+
+		// set m_strPath to the passed url
+		const char* url = PyUnicode_Check(pObject) ? PyUnicode_AsUTF8(pObject) : PyBytes_AsString(pObject);
+		if (!url) return NULL;
+		pListItem->item->SetPath(url);
+
+		g_application.getApplicationMessenger().MediaPlay((const CFileItem)*pListItem->item);
 	}
 	else if (PyUnicode_Check(pObject))
 	{
@@ -130,6 +158,14 @@ PyObject* Player_Play(Player *self, PyObject *args, PyObject *kwds)
 		const char* url = PyBytes_AsString(pObject);
 		CFileItem item(url, false);
 		g_application.getApplicationMessenger().MediaPlay(item.GetPath());
+	}
+	else if (PlayList_Check(pObject))
+	{
+		// play a python playlist (a playlist from playlistplayer.cpp)
+		PlayList* pPlayList = (PlayList*)pObject;
+		self->iPlayList = pPlayList->iPlayList;
+		g_playlistPlayer.SetCurrentPlaylist(pPlayList->iPlayList);
+		g_application.getApplicationMessenger().PlayListPlayerPlay();
 	}
 
 	Py_RETURN_NONE;
@@ -310,6 +346,60 @@ PyObject* Player_GetPlayingFile(PyObject *self, PyObject *args)
 }
 
 // =========================================================================
+// Player.getVideoInfoTag()
+// =========================================================================
+// Player_GetVideoInfoTag
+PyDoc_STRVAR(getVideoInfoTag__doc__,
+	"getVideoInfoTag() -- returns the VideoInfoTag of the current playing Movie.\n"
+	"\n"
+	"Throws: Exception, if player is not playing a file or current file is not a movie file.\n"
+	"\n"
+	"Note, this doesn't work yet, it's not tested\n"
+	"");
+
+PyObject* Player_GetVideoInfoTag(PyObject *self, PyObject *args)
+{
+	if (!g_application.IsPlayingVideo())
+	{
+		PyErr_SetString(PyExc_Exception, "XBMC is not playing any videofile");
+		return NULL;
+	}
+
+	const CVideoInfoTag* movie = g_infoManager.GetCurrentMovieTag();
+	if (movie)
+		return (PyObject*)InfoTagVideo_FromCVideoInfoTag(*movie);
+
+	CVideoInfoTag movie2;
+	return (PyObject*)InfoTagVideo_FromCVideoInfoTag(movie2);
+}
+
+// =========================================================================
+// Player.getMusicInfoTag()
+// =========================================================================
+// Player_GetMusicInfoTag
+PyDoc_STRVAR(getMusicInfoTag__doc__,
+	"getMusicInfoTag() -- returns the MusicInfoTag of the current playing 'Song'.\n"
+	"\n"
+	"Throws: Exception, if player is not playing a file or current file is not a music file.\n"
+	"");
+
+PyObject* Player_GetMusicInfoTag(PyObject *self, PyObject *args)
+{
+	if (g_application.IsPlayingVideo() || !g_application.IsPlayingAudio())
+	{
+		PyErr_SetString(PyExc_Exception, "XBMC is not playing any music file");
+		return NULL;
+	}
+
+	const CMusicInfoTag* tag = g_infoManager.GetCurrentSongTag();
+	if (tag)
+		return (PyObject*)InfoTagMusic_FromCMusicInfoTag(*tag);
+
+	CMusicInfoTag tag2;
+	return (PyObject*)InfoTagMusic_FromCMusicInfoTag(tag2);
+}
+
+// =========================================================================
 // Player.getTotalTime()
 // =========================================================================
 PyDoc_STRVAR(getTotalTime__doc__,
@@ -375,6 +465,226 @@ PyObject* Player_SeekTime(PyObject *self, PyObject *args)
 }
 
 // =========================================================================
+// Player.setSubtitles(path)
+// =========================================================================
+// Player_SetSubtitles
+PyDoc_STRVAR(setSubtitles__doc__,
+	"setSubtitles(path) -- set subtitle file and enable subtitles\n"
+	"\n"
+	"path           : string or unicode - Path to subtitle\n"
+	"\n"
+	"example:\n"
+	"  - setSubtitles('/path/to/subtitle/test.srt')\n");
+
+PyObject* Player_SetSubtitles(PyObject *self, PyObject *args)
+{
+	char *cLine = NULL;
+	if (!PyArg_ParseTuple(args, (char*)"s", &cLine)) return NULL;
+
+	if (g_application.m_pPlayer)
+	{
+		int nStream = g_application.m_pPlayer->AddSubtitle(cLine);
+		if(nStream >= 0)
+		{
+			g_application.m_pPlayer->SetSubtitle(nStream);
+			g_application.m_pPlayer->SetSubtitleVisible(true);
+			g_settings.m_currentVideoSettings.m_SubtitleDelay = 0.0f;
+			g_application.m_pPlayer->SetSubTitleDelay(g_settings.m_currentVideoSettings.m_SubtitleDelay);
+		}
+	}
+
+	Py_INCREF(Py_None);
+	return Py_None;
+}
+
+// =========================================================================
+// Player.getSubtitles()
+// =========================================================================
+// Player_GetSubtitles
+PyDoc_STRVAR(getSubtitles__doc__,
+	"getSubtitles() -- get subtitle stream name\n");
+
+PyObject* Player_GetSubtitles(PyObject *self)
+{
+	if (g_application.m_pPlayer)
+	{
+		int i = g_application.m_pPlayer->GetSubtitle();
+		CStdString strName;
+		g_application.m_pPlayer->GetSubtitleName(i, strName);
+
+		if (strName == "Unknown(Invalid)")
+			strName = "";
+		return Py_BuildValue((char*)"s", strName.c_str());
+	}
+
+	Py_INCREF(Py_None);
+	return Py_None;
+}
+
+// =========================================================================
+// Player.showSubtitles(visible)
+// =========================================================================
+// Player_ShowSubtitles
+PyDoc_STRVAR(showSubtitles__doc__,
+	"showSubtitles(visible) -- enable/disable subtitles\n"
+	"\n"
+	"visible        : boolean - True for visible subtitles.\n"
+	"example:\n"
+	"  - xbmc.Player().showSubtitles(True)");
+
+PyObject* Player_ShowSubtitles(PyObject *self, PyObject *args)
+{
+	char bVisible;
+	if (!PyArg_ParseTuple(args, (char*)"b", &bVisible)) return NULL;
+	if (g_application.m_pPlayer)
+	{
+		g_settings.m_currentVideoSettings.m_SubtitleOn = (bVisible != 0);
+		g_application.m_pPlayer->SetSubtitleVisible(bVisible != 0);
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+	return NULL;
+}
+
+// =========================================================================
+// Player.disableSubtitles()
+// =========================================================================
+// Player_DisableSubtitles
+PyDoc_STRVAR(DisableSubtitles__doc__,
+	"DisableSubtitles() -- disable subtitles\n");
+
+PyObject* Player_DisableSubtitles(PyObject *self)
+{
+	CLog::Log(LOGWARNING,"'xbmc.Player().disableSubtitles()' is deprecated and will be removed in future releases, please use 'xbmc.Player().showSubtitles(false)' instead");
+	if (g_application.m_pPlayer)
+	{
+		g_settings.m_currentVideoSettings.m_SubtitleOn = false;
+		g_application.m_pPlayer->SetSubtitleVisible(false);
+
+		Py_INCREF(Py_None);
+		return Py_None;
+	}
+	return NULL;
+}
+
+// =========================================================================
+// Player.getAvailableAudioStreams()
+// =========================================================================
+// Player_getAvailableAudioStreams
+PyDoc_STRVAR(getAvailableAudioStreams__doc__,
+	"getAvailableAudioStreams() -- get Audio stream names\n");
+
+PyObject* Player_getAvailableAudioStreams(PyObject *self)
+{
+	if (g_application.m_pPlayer)
+	{
+		PyObject *list = PyList_New(0);
+		for (int iStream=0; iStream < g_application.m_pPlayer->GetAudioStreamCount(); iStream++)
+		{
+			CStdString strName;
+			CStdString FullLang;
+			g_application.m_pPlayer->GetAudioStreamLanguage(iStream, strName);
+			g_LangCodeExpander.Lookup(FullLang, strName);
+			if (FullLang.IsEmpty())
+				g_application.m_pPlayer->GetAudioStreamName(iStream, FullLang);
+			PyList_Append(list, Py_BuildValue((char*)"s", FullLang.c_str()));
+		}
+		return list;
+	}
+
+	Py_INCREF(Py_None);
+	return Py_None;
+}
+
+// =========================================================================
+// Player.setAudioStream(stream)
+// =========================================================================
+// Player_setAudioStream
+PyDoc_STRVAR(setAudioStream__doc__,
+	"setAudioStream(stream) -- set Audio Stream \n"
+	"\n"
+	"stream           : int\n"
+	"\n"
+	"example:\n"
+	"  - setAudioStream(1)\n");
+
+PyObject* Player_setAudioStream(PyObject *self, PyObject *args)
+{
+	int iStream;
+	if (!PyArg_ParseTuple(args, (char*)"i", &iStream)) return NULL;
+
+	if (g_application.m_pPlayer)
+	{
+		int streamCount = g_application.m_pPlayer->GetAudioStreamCount();
+		if(iStream < streamCount)
+			g_application.m_pPlayer->SetAudioStream(iStream);
+	}
+
+	Py_INCREF(Py_None);
+	return Py_None;
+}
+
+// =========================================================================
+// Player.getAvailableSubtitleStreams()
+// =========================================================================
+// Player_getAvailableSubtitleStreams
+PyDoc_STRVAR(getAvailableSubtitleStreams__doc__,
+	"getAvailableSubtitleStreams() -- get Subtitle stream names\n");
+
+PyObject* Player_getAvailableSubtitleStreams(PyObject *self)
+{
+	if (g_application.m_pPlayer)
+	{
+		PyObject *list = PyList_New(0);
+		for (int iStream=0; iStream < g_application.m_pPlayer->GetSubtitleCount(); iStream++)
+		{
+			CStdString strName;
+			CStdString FullLang;
+			g_application.m_pPlayer->GetSubtitleName(iStream, strName);
+			if (!g_LangCodeExpander.Lookup(FullLang, strName))
+				FullLang = strName;
+			PyList_Append(list, Py_BuildValue((char*)"s", FullLang.c_str()));
+		}
+		return list;
+	}
+
+	Py_INCREF(Py_None);
+	return Py_None;
+}
+
+// =========================================================================
+// Player.setSubtitleStream(stream)
+// =========================================================================
+// Player_setSubtitleStream
+PyDoc_STRVAR(setSubtitleStream__doc__,
+	"setSubtitleStream(stream) -- set Subtitle Stream \n"
+	"\n"
+	"stream           : int\n"
+	"\n"
+	"example:\n"
+	"  - setSubtitleStream(1)\n");
+
+PyObject* Player_setSubtitleStream(PyObject *self, PyObject *args)
+{
+	int iStream;
+	if (!PyArg_ParseTuple(args, (char*)"i", &iStream)) return NULL;
+
+	if (g_application.m_pPlayer)
+	{
+		int streamCount = g_application.m_pPlayer->GetSubtitleCount();
+		if(iStream < streamCount)
+		{
+			g_application.m_pPlayer->SetSubtitle(iStream);
+			g_application.m_pPlayer->SetSubtitleVisible(true);
+		}
+	}
+
+	Py_INCREF(Py_None);
+	return Py_None;
+}
+
+// =========================================================================
 // Method table
 // =========================================================================
 PyMethodDef Player_methods[] = {
@@ -393,9 +703,19 @@ PyMethodDef Player_methods[] = {
 	{(char*)"isPlayingAudio",    (PyCFunction)Player_IsPlayingAudio,    METH_VARARGS, isPlayingAudio__doc__},
 	{(char*)"isPlayingVideo",    (PyCFunction)Player_IsPlayingVideo,    METH_VARARGS, isPlayingVideo__doc__},
 	{(char*)"getPlayingFile",    (PyCFunction)Player_GetPlayingFile,    METH_VARARGS, getPlayingFile__doc__},
+	{(char*)"getMusicInfoTag",   (PyCFunction)Player_GetMusicInfoTag,   METH_VARARGS, getMusicInfoTag__doc__},
+	{(char*)"getVideoInfoTag",   (PyCFunction)Player_GetVideoInfoTag,   METH_VARARGS, getVideoInfoTag__doc__},
 	{(char*)"getTotalTime",      (PyCFunction)Player_GetTotalTime,      METH_NOARGS,  getTotalTime__doc__},
 	{(char*)"getTime",           (PyCFunction)Player_GetTime,           METH_NOARGS,  getTime__doc__},
 	{(char*)"seekTime",          (PyCFunction)Player_SeekTime,          METH_VARARGS, seekTime__doc__},
+	{(char*)"setSubtitles",      (PyCFunction)Player_SetSubtitles,      METH_VARARGS, setSubtitles__doc__},
+	{(char*)"getSubtitles",      (PyCFunction)Player_GetSubtitles,      METH_NOARGS,  getSubtitles__doc__},
+	{(char*)"showSubtitles",     (PyCFunction)Player_ShowSubtitles,     METH_VARARGS, showSubtitles__doc__},
+	{(char*)"disableSubtitles",  (PyCFunction)Player_DisableSubtitles,  METH_NOARGS,  DisableSubtitles__doc__},
+	{(char*)"getAvailableAudioStreams", (PyCFunction)Player_getAvailableAudioStreams, METH_NOARGS, getAvailableAudioStreams__doc__},
+	{(char*)"setAudioStream",    (PyCFunction)Player_setAudioStream,    METH_VARARGS, setAudioStream__doc__},
+	{(char*)"getAvailableSubtitleStreams", (PyCFunction)Player_getAvailableSubtitleStreams, METH_NOARGS, getAvailableSubtitleStreams__doc__},
+	{(char*)"setSubtitleStream", (PyCFunction)Player_setSubtitleStream, METH_VARARGS, setSubtitleStream__doc__},
 	{NULL, NULL, 0, NULL}
 };
 

@@ -90,19 +90,72 @@ typedef OSVERSIONINFOEXA OSVERSIONINFOEX;
 typedef OSVERSIONINFOEXA *POSVERSIONINFOEX;
 typedef OSVERSIONINFOEXA *LPOSVERSIONINFOEX;
 #endif
-#ifndef GetVersionEx
-#define GetVersionEx(a)  (FALSE)
+/* Callers pass the EX struct through the base type (it is the same prefix),
+   so the base type has to name that same layout for their casts to compile */
+#ifndef OSVERSIONINFO
+typedef OSVERSIONINFOEXA OSVERSIONINFOA;
+typedef OSVERSIONINFOA *LPOSVERSIONINFOA;
+typedef OSVERSIONINFOA OSVERSIONINFO;
+typedef OSVERSIONINFOA *POSVERSIONINFO;
+typedef OSVERSIONINFOA *LPOSVERSIONINFO;
 #endif
 #ifndef VER_NT_WORKSTATION
 #define VER_NT_WORKSTATION  1
 #endif
+#ifndef VER_PLATFORM_WIN32_NT
+#define VER_PLATFORM_WIN32_NT  2
+#endif
 
-/* SetHandleInformation stub */
+/* Version info. The Xbox 360 has no GetVersionEx(), and the old stub
+   returned FALSE, which made Python raise "OSError: [WinError 0]" from
+   three places: PyInit_time() (so "import time" failed, and with it
+   "import threading" and every script that uses it), sys.getwindowsversion()
+   and the startup code in unicodeobject.c. Fill in a fixed version instead
+   that reads as a Windows NT 5.1 workstation: callers only test
+   dwMajorVersion >= 6 and report the fields. */
+#ifndef GetVersionEx
+static BOOL WINAPI xbox360_GetVersionEx(LPOSVERSIONINFOEXA info)
+{
+    DWORD size;
+    if (info == NULL)
+        return FALSE;
+    size = info->dwOSVersionInfoSize;
+    if (size < sizeof(OSVERSIONINFOEXA))
+        return FALSE;
+    ZeroMemory(info, size);
+    info->dwOSVersionInfoSize = size;
+    info->dwMajorVersion = 5;
+    info->dwMinorVersion = 1;
+    info->dwBuildNumber = 2600;
+    info->dwPlatformId = VER_PLATFORM_WIN32_NT;
+    info->szCSDVersion[0] = '\0';
+    info->wServicePackMajor = 3;
+    info->wServicePackMinor = 0;
+    info->wSuiteMask = 0;
+    info->wProductType = VER_NT_WORKSTATION;
+    info->wReserved = 0;
+    return TRUE;
+}
+#define GetVersionEx(a)  xbox360_GetVersionEx(a)
+#endif
+
+/* Handle inheritance stubs. The Xbox 360 has no child processes, so no
+   handle is ever inheritable. Python's fileutils.c raises
+   "OSError: [WinError 0]" when either of these reports failure, so they
+   have to succeed: GetHandleInformation reports "not inheritable" and
+   SetHandleInformation accepts the request and does nothing. */
 #ifndef SetHandleInformation
-#define SetHandleInformation(h, mask, flags)  (FALSE)
+#define SetHandleInformation(h, mask, flags)  (TRUE)
 #endif
 #ifndef GetHandleInformation
-#define GetHandleInformation(h, flags)  (FALSE)
+static BOOL WINAPI xbox360_GetHandleInformation(HANDLE h, LPDWORD flags)
+{
+    if (flags == NULL)
+        return FALSE;
+    *flags = 0;
+    return TRUE;
+}
+#define GetHandleInformation(h, flags)  xbox360_GetHandleInformation(h, flags)
 #endif
 
 /* GetFileType stub */

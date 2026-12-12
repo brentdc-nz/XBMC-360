@@ -21,172 +21,190 @@
 #include "infotagmusic.h"
 #include "pyutil.h"
 
-using namespace std;
-
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 namespace PYXBMC
 {
-	PyObject* InfoTagMusic_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	/*
+	 * allocate a new InfoTagMusic. Used for c++ and not the python user
+	 * returns a new reference
+	 */
+	InfoTagMusic* InfoTagMusic_FromCMusicInfoTag(const MUSIC_INFO::CMusicInfoTag& infoTag)
 	{
-		InfoTagMusic *self;
-
-		self = (InfoTagMusic*)type->tp_alloc(type, 0);
+		InfoTagMusic* self = (InfoTagMusic*)InfoTagMusic_Type.tp_alloc(&InfoTagMusic_Type, 0);
 		if (!self) return NULL;
 
-		new(&self->url) string();
-		new(&self->title) string();
-		new(&self->artist) string();
-		new(&self->album) string();
-		new(&self->albumArtist) string();
-		new(&self->genre) string();
-		new(&self->releaseDate) string();
-		new(&self->lastPlayed) string();
-		new(&self->comment) string();
-		new(&self->lyrics) string();
+		// tp_alloc() returns raw memory, so the embedded tag has to be constructed first
+		new(&self->infoTag) MUSIC_INFO::CMusicInfoTag();
+		self->infoTag = infoTag;
 
-		self->duration = 0;
-		self->track = 0;
-		self->disc = 0;
-		self->listeners = 0;
-		self->playCount = 0;
-		self->rating = 0;
-
-		return (PyObject*)self;
+		return self;
 	}
 
 	void InfoTagMusic_Dealloc(InfoTagMusic* self)
 	{
-		self->url.~string();
-		self->title.~string();
-		self->artist.~string();
-		self->album.~string();
-		self->albumArtist.~string();
-		self->genre.~string();
-		self->releaseDate.~string();
-		self->lastPlayed.~string();
-		self->comment.~string();
-		self->lyrics.~string();
+		// destroy the embedded tag before the object memory is released
+		self->infoTag.~CMusicInfoTag();
 		Py_TYPE(self)->tp_free((PyObject*)self);
 	}
 
+	// InfoTagMusic_GetURL
 	PyDoc_STRVAR(getURL__doc__,
-		"getURL() -- returns url of song.\n");
+		"getURL() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetURL(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->url.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetURL().c_str());
 	}
 
+	// InfoTagMusic_GetTitle
 	PyDoc_STRVAR(getTitle__doc__,
-		"getTitle() -- returns the title of the song.\n");
+		"getTitle() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetTitle(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->title.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetTitle().c_str());
 	}
 
+	// InfoTagMusic_GetArtist
 	PyDoc_STRVAR(getArtist__doc__,
-		"getArtist() -- returns the artist of the song.\n");
+		"getArtist() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetArtist(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->artist.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetArtist().c_str());
 	}
 
-	PyDoc_STRVAR(getAlbum__doc__,
-		"getAlbum() -- returns the album of the song.\n");
-	PyObject* InfoTagMusic_GetAlbum(InfoTagMusic *self, PyObject *args)
-	{
-		return Py_BuildValue((char*)"s", self->album.c_str());
-	}
-
+	// InfoTagMusic_GetAlbumArtist
 	PyDoc_STRVAR(getAlbumArtist__doc__,
-		"getAlbumArtist() -- returns the album artist of the song.\n");
+		"getAlbumArtist() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetAlbumArtist(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->albumArtist.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetAlbumArtist().c_str());
 	}
 
+	// InfoTagMusic_GetAlbum
+	PyDoc_STRVAR(getAlbum__doc__,
+		"getAlbum() -- returns a string.\n");
+
+	PyObject* InfoTagMusic_GetAlbum(InfoTagMusic *self, PyObject *args)
+	{
+		return Py_BuildValue((char*)"s", self->infoTag.GetAlbum().c_str());
+	}
+
+	// InfoTagMusic_GetGenre
 	PyDoc_STRVAR(getGenre__doc__,
-		"getGenre() -- returns the genre of the song.\n");
+		"getAlbum() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetGenre(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->genre.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetGenre().c_str());
 	}
 
+	// InfoTagMusic_GetDuration
 	PyDoc_STRVAR(getDuration__doc__,
-		"getDuration() -- returns the duration of the song.\n");
+		"getDuration() -- returns an integer.\n");
+
 	PyObject* InfoTagMusic_GetDuration(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"i", self->duration);
+		return Py_BuildValue((char*)"i", self->infoTag.GetDuration());
 	}
 
+	// InfoTagMusic_GetTrack
 	PyDoc_STRVAR(getTrack__doc__,
-		"getTrack() -- returns the track number.\n");
+		"getTrack() -- returns an integer.\n");
+
 	PyObject* InfoTagMusic_GetTrack(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"i", self->track);
+		return Py_BuildValue((char*)"i", self->infoTag.GetTrackNumber());
 	}
 
+	// InfoTagMusic_GetDisc
 	PyDoc_STRVAR(getDisc__doc__,
-		"getDisc() -- returns the disc number.\n");
+		"getDisc() -- returns an integer.\n");
+
 	PyObject* InfoTagMusic_GetDisc(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"i", self->disc);
+		return Py_BuildValue((char*)"i", self->infoTag.GetDiscNumber());
 	}
 
+	// InfoTagMusic_GetTrackAndDisc
+	PyDoc_STRVAR(getTrackAndDisc__doc__,
+		"getTrackAndDisc() -- returns an integer.\n");
+
+	PyObject* InfoTagMusic_GetTrackAndDisc(InfoTagMusic *self, PyObject *args)
+	{
+		return Py_BuildValue((char*)"i", self->infoTag.GetTrackAndDiskNumber());
+	}
+
+	// InfoTagMusic_ReleaseDate
 	PyDoc_STRVAR(getReleaseDate__doc__,
-		"getReleaseDate() -- returns the release date as string from music info tag.\n");
+		"getReleaseDate() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetReleaseDate(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->releaseDate.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetYearString().c_str());
 	}
 
+	// InfoTagMusic_GetListeners
 	PyDoc_STRVAR(getListeners__doc__,
-		"getListeners() -- returns the listeners as integer from music info tag.\n");
+		"getListeners() -- returns an integer.\n");
+
 	PyObject* InfoTagMusic_GetListeners(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"i", self->listeners);
+		return Py_BuildValue((char*)"i", self->infoTag.GetListeners());
 	}
 
+	// InfoTagMusic_GetPlayCount
 	PyDoc_STRVAR(getPlayCount__doc__,
-		"getPlayCount() -- returns the playcount as integer from music info tag.\n");
+		"getPlayCount() -- returns an integer.\n");
+
 	PyObject* InfoTagMusic_GetPlayCount(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"i", self->playCount);
+		return Py_BuildValue((char*)"i", self->infoTag.GetPlayCount());
 	}
 
+	// InfoTagMusic_GetLastPlayed
 	PyDoc_STRVAR(getLastPlayed__doc__,
-		"getLastPlayed() -- returns the last played date as string from music info tag.\n");
+		"getLastPlayed() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetLastPlayed(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->lastPlayed.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetLastPlayed().c_str());
 	}
 
+	// InfoTagMusic_GetComment
 	PyDoc_STRVAR(getComment__doc__,
-		"getComment() -- returns the comment as string from music info tag.\n");
+		"getComment() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetComment(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->comment.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetComment().c_str());
 	}
 
+	// InfoTagMusic_GetLyrics
 	PyDoc_STRVAR(getLyrics__doc__,
-		"getLyrics() -- returns the lyrics as string from music info tag.\n");
+		"getLyrics() -- returns a string.\n");
+
 	PyObject* InfoTagMusic_GetLyrics(InfoTagMusic *self, PyObject *args)
 	{
-		return Py_BuildValue((char*)"s", self->lyrics.c_str());
+		return Py_BuildValue((char*)"s", self->infoTag.GetLyrics().c_str());
 	}
 
 	PyMethodDef InfoTagMusic_methods[] = {
 		{(char*)"getURL", (PyCFunction)InfoTagMusic_GetURL, METH_VARARGS, getURL__doc__},
 		{(char*)"getTitle", (PyCFunction)InfoTagMusic_GetTitle, METH_VARARGS, getTitle__doc__},
-		{(char*)"getArtist", (PyCFunction)InfoTagMusic_GetArtist, METH_VARARGS, getArtist__doc__},
 		{(char*)"getAlbum", (PyCFunction)InfoTagMusic_GetAlbum, METH_VARARGS, getAlbum__doc__},
+		{(char*)"getArtist", (PyCFunction)InfoTagMusic_GetArtist, METH_VARARGS, getArtist__doc__},
 		{(char*)"getAlbumArtist", (PyCFunction)InfoTagMusic_GetAlbumArtist, METH_VARARGS, getAlbumArtist__doc__},
 		{(char*)"getGenre", (PyCFunction)InfoTagMusic_GetGenre, METH_VARARGS, getGenre__doc__},
 		{(char*)"getDuration", (PyCFunction)InfoTagMusic_GetDuration, METH_VARARGS, getDuration__doc__},
 		{(char*)"getTrack", (PyCFunction)InfoTagMusic_GetTrack, METH_VARARGS, getTrack__doc__},
 		{(char*)"getDisc", (PyCFunction)InfoTagMusic_GetDisc, METH_VARARGS, getDisc__doc__},
+		{(char*)"getTrackAndDisc", (PyCFunction)InfoTagMusic_GetTrackAndDisc, METH_VARARGS, getTrackAndDisc__doc__},
 		{(char*)"getReleaseDate", (PyCFunction)InfoTagMusic_GetReleaseDate, METH_VARARGS, getReleaseDate__doc__},
 		{(char*)"getListeners", (PyCFunction)InfoTagMusic_GetListeners, METH_VARARGS, getListeners__doc__},
 		{(char*)"getPlayCount", (PyCFunction)InfoTagMusic_GetPlayCount, METH_VARARGS, getPlayCount__doc__},
@@ -196,10 +214,10 @@ namespace PYXBMC
 		{NULL, NULL, 0, NULL}
 	};
 
-	PyDoc_STRVAR(infoTagMusic__doc__,
+	PyDoc_STRVAR(musicInfoTag__doc__,
 		"InfoTagMusic class.\n"
 		"\n"
-		"To get music info tag from a listitem or the player.\n");
+		"");
 
 	PyTypeObject InfoTagMusic_Type;
 
@@ -211,10 +229,10 @@ namespace PYXBMC
 		InfoTagMusic_Type.tp_basicsize = sizeof(InfoTagMusic);
 		InfoTagMusic_Type.tp_dealloc = (destructor)InfoTagMusic_Dealloc;
 		InfoTagMusic_Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-		InfoTagMusic_Type.tp_doc = infoTagMusic__doc__;
+		InfoTagMusic_Type.tp_doc = musicInfoTag__doc__;
 		InfoTagMusic_Type.tp_methods = InfoTagMusic_methods;
 		InfoTagMusic_Type.tp_base = 0;
-		InfoTagMusic_Type.tp_new = InfoTagMusic_New;
+		InfoTagMusic_Type.tp_new = 0;
 	}
 }
 

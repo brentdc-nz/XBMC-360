@@ -452,7 +452,7 @@ int CBuiltins::Execute(const CStdString& execString)
 			if (params[i].Equals("isdir"))
 				item.m_bIsFolder = true;
 			else if (params[i].Equals("1")) // Set fullscreen or windowed
-				; // g_settings.m_bStartVideoWindowed = true; // TODO: not ported
+				g_settings.m_bStartVideoWindowed = true;
 			else if (params[i].Equals("resume"))
 			{
 				// Force the item to resume (if applicable) (see CApplication::PlayMedia)

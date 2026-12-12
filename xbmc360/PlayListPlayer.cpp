@@ -385,6 +385,11 @@ int CPlayListPlayer::GetCurrentPlaylist() const
 	return m_iCurrentPlayList;
 }
 
+bool CPlayListPlayer::HasPlayedFirstFile() const
+{
+	return m_bPlayedFirstFile;
+}
+
 // Set active playlist.
 // param iPlayList Playlist to set active
 // Values can be:

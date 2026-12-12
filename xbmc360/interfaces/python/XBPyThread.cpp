@@ -168,7 +168,13 @@ void XBPyThread::Process()
 		CLog::Log(LOGINFO, "XBPyThread: Script result: Success");
 	}
 
-	// Release thread state and GIL
+	// Release thread state and GIL. Never release it with an exception set:
+	// it would stay pending on this thread state into OnExit().
+	if (PyErr_Occurred())
+	{
+		PyErr_Clear();
+		CLog::Log(LOGERROR, "XBPyThread: Python exception was still set after the script");
+	}
 	PyEval_SaveThread();
 }
 
@@ -199,8 +205,17 @@ void XBPyThread::OnExit()
 		waitCount++;
 	}
 
-	// Run garbage collection before teardown
+	// Run garbage collection before teardown. collect() treats a pending
+	// exception as a fatal error, and a sub-thread that could not be joined
+	// may well have left one behind.
+	if (PyErr_Occurred())
+	{
+		PyErr_Clear();
+		CLog::Log(LOGERROR, "XBPyThread: Discarded a pending Python exception before garbage collection");
+	}
 	PyGC_Collect();
+	if (PyErr_Occurred())
+		PyErr_Clear();
 
 	// Clean up thread state
 	PyThreadState_Clear(m_threadState);
@@ -259,9 +274,37 @@ void XBPyThread::LogPythonError()
 			}
 		}
 
-		// Traceback via traceback module
+		// Traceback via traceback module. Nothing below may leave an
+		// exception set: this runs just before the thread state is released
+		// and garbage collected, and collect() aborts the process with
+		// "unexpected exception during garbage collection" if one is.
+		if (PyErr_Occurred())
+			PyErr_Clear();
+
 		PyObject* tbModule = PyImport_ImportModule("traceback");
-		if (tbModule != NULL)
+		if (tbModule == NULL)
+		{
+			// Usually "No module named 'traceback'": the standard library is
+			// not where sys.path points, so there is no source line to show.
+			PyObject* tbType = NULL;
+			PyObject* tbValue = NULL;
+			PyObject* tbTraceback = NULL;
+			PyObject* tbTypeStr = NULL;
+			PyObject* tbValueStr = NULL;
+			PyErr_Fetch(&tbType, &tbValue, &tbTraceback);
+			if (tbType != NULL) tbTypeStr = PyObject_Str(tbType);
+			if (tbValue != NULL) tbValueStr = PyObject_Str(tbValue);
+			CLog::Log(LOGERROR, "No traceback (traceback module unavailable: %s: %s)",
+				(tbTypeStr && PyUnicode_AsUTF8(tbTypeStr)) ? PyUnicode_AsUTF8(tbTypeStr) : "?",
+				(tbValueStr && PyUnicode_AsUTF8(tbValueStr)) ? PyUnicode_AsUTF8(tbValueStr) : "?");
+			Py_XDECREF(tbTypeStr);
+			Py_XDECREF(tbValueStr);
+			Py_XDECREF(tbType);
+			Py_XDECREF(tbValue);
+			Py_XDECREF(tbTraceback);
+			PyErr_Clear();
+		}
+		else
 		{
 			PyObject* tbList = PyObject_CallMethod(tbModule, "format_exception", "OOO",
 				exc_type,
@@ -270,15 +313,20 @@ void XBPyThread::LogPythonError()
 			if (tbList)
 			{
 				PyObject* emptyStr = PyUnicode_FromString("");
-				PyObject* joined = PyObject_CallMethod(emptyStr, "join", "O", tbList);
+				PyObject* joined = emptyStr ? PyObject_CallMethod(emptyStr, "join", "O", tbList) : NULL;
 				if (joined)
 				{
 					const char* s = PyUnicode_AsUTF8(joined);
 					if (s) CLog::Log(LOGERROR, "%s", s);
 					Py_DECREF(joined);
 				}
-				Py_DECREF(emptyStr);
+				Py_XDECREF(emptyStr);
 				Py_DECREF(tbList);
+			}
+			if (PyErr_Occurred())
+			{
+				PyErr_Clear();
+				CLog::Log(LOGERROR, "No traceback (formatting the traceback failed)");
 			}
 			Py_DECREF(tbModule);
 		}
@@ -289,4 +337,9 @@ void XBPyThread::LogPythonError()
 	Py_XDECREF(exc_type);
 	Py_XDECREF(exc_value);
 	Py_XDECREF(exc_traceback);
+
+	// Belongs to the script, not to this thread: drop anything a failed
+	// conversion or import above may have left behind
+	if (PyErr_Occurred())
+		PyErr_Clear();
 }

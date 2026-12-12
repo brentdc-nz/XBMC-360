@@ -3,6 +3,12 @@
 #define PY_SSIZE_T_CLEAN
 #include "Python.h"
 
+#ifdef _XBOX
+/* write() is only a weak alias in the Xbox 360 CRT; the network stack's
+   socket write() would win the link. Call the runtime's own name. */
+#define write(fd, buf, cnt) _write(fd, buf, cnt)
+#endif
+
 #ifdef HAVE_GETC_UNLOCKED
 #define GETC(f) getc_unlocked(f)
 #define FLOCKFILE(f) flockfile(f)

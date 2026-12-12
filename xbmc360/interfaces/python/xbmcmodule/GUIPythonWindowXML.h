@@ -20,54 +20,48 @@
  *
  */
 
+#include "Python.h"
 #include "GUIPythonWindow.h"
-#include <string>
-#include <vector>
-
-// TODO: #include "windows/GUIMediaWindow.h" - not yet available
+#include "guilib\GUIMediaWindow.h"
 
 int Py_XBMC_Event_OnClick(void* arg);
 int Py_XBMC_Event_OnFocus(void* arg);
 int Py_XBMC_Event_OnInit(void* arg);
 
-// TODO: Should inherit from CGUIMediaWindow when available
-class CGUIPythonWindowXML : public CGUIPythonWindow
+class CGUIPythonWindowXML : public CGUIMediaWindow
 {
 public:
-	CGUIPythonWindowXML(int id, std::string strXML, std::string strFallBackPath);
+	CGUIPythonWindowXML(int id, CStdString strXML, CStdString strFallBackPath);
 	virtual ~CGUIPythonWindowXML(void);
-	// TODO: virtual bool OnMessage(CGUIMessage& message);
-	// TODO: virtual bool OnAction(const CAction &action);
-	// TODO: virtual bool OnBack(int actionID);
-	// TODO: virtual void AllocResources(bool forceLoad = false);
-	// TODO: virtual void FreeResources(bool forceUnLoad = false);
-	// TODO: virtual void Render();
-	void WaitForActionEvent(unsigned int timeout);
-	void PulseActionEvent();
-	void AddItem(/*CFileItemPtr*/ void* fileItem, int itemPosition);
-	void RemoveItem(int itemPosition);
-	void ClearList();
-	// TODO: CFileItemPtr GetListItem(int position);
-	int GetListSize();
-	int GetCurrentListPosition();
-	void SetCurrentListPosition(int item);
-	void SetCallbackWindow(PyObject *object);
-	// TODO: virtual bool OnClick(int iItem);
-	void SetProperty(const std::string &strProperty, const std::string &strValue);
+	virtual bool      OnMessage(CGUIMessage& message);
+	virtual bool      OnAction(const CAction &action);
+	virtual bool      OnBack(int actionID);
+	virtual void      AllocResources(bool forceLoad = false);
+	virtual void      FreeResources(bool forceUnLoad = false);
+	virtual void      Render();
+	void              WaitForActionEvent(unsigned int timeout);
+	void              PulseActionEvent();
+	void              AddItem(CFileItemPtr fileItem,int itemPosition);
+	void              RemoveItem(int itemPosition);
+	void              ClearList();
+	CFileItemPtr      GetListItem(int position);
+	int               GetListSize();
+	int               GetCurrentListPosition();
+	void              SetCurrentListPosition(int item);
+	void              SetCallbackWindow(PyObject *object);
+	virtual bool      OnClick(int iItem);
+	void              SetProperty(const CStdString &strProperty, const CStdString &strValue);
 
 protected:
-	// TODO: virtual void GetContextButtons(int itemNumber, CContextButtons &buttons);
-	// TODO: virtual bool LoadXML(const std::string &strPath, const std::string &strPathLower);
-	// TODO: unsigned int LoadScriptStrings();
-	// TODO: void ClearScriptStrings();
-	// TODO: virtual bool Update(const std::string &strPath);
-	// TODO: void SetupShares();
-	PyObject* pCallbackWindow;
-	void* m_actionEvent; // TODO: HANDLE
-	bool m_bRunning;
-	std::string m_scriptPath;
-	std::string m_mediaDir;
-	std::string m_strXML;
-	std::string m_strFallBackPath;
-	int m_currentPosition;
+	virtual void     GetContextButtons(int itemNumber, CContextButtons &buttons);
+	virtual bool     LoadXML(const CStdString &strPath, const CStdString &strPathLower);
+	unsigned int     LoadScriptStrings();
+	void             ClearScriptStrings();
+	virtual bool     Update(const CStdString &strPath);
+	void             SetupShares();
+	PyObject*        pCallbackWindow;
+	HANDLE           m_actionEvent;
+	bool             m_bRunning;
+	CStdString       m_scriptPath;
+	CStdString       m_mediaDir;
 };

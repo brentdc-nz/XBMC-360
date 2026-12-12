@@ -466,19 +466,10 @@ _Py_InitializeEx_Private(int install_sigs, int install_importlib)
         Py_FatalError("Py_Initialize: can't initialize tracemalloc");
 
     initmain(interp); /* Module __main__ */
-#ifdef _XBOX
-    /* Xbox 360: No filesystem stdlib available, set streams to None */
-    PySys_SetObject("stdin", Py_None);
-    PySys_SetObject("stdout", Py_None);
-    PySys_SetObject("stderr", Py_None);
-    PySys_SetObject("__stdin__", Py_None);
-    PySys_SetObject("__stdout__", Py_None);
-    PySys_SetObject("__stderr__", Py_None);
-#else
+
     if (initstdio() < 0)
         Py_FatalError(
             "Py_Initialize: can't initialize sys standard streams");
-#endif
 
     /* Initialize warnings. */
     if (PySys_HasWarnOptions()) {

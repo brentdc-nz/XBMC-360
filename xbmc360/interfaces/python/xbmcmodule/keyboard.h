@@ -33,7 +33,6 @@ namespace PYXBMC
 		PyObject_HEAD
 		std::string strDefault;
 		std::string strHeading;
-		bool bConfirmed;
 		bool bHidden;
 	} Keyboard;
 

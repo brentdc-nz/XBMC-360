@@ -23,25 +23,121 @@
 #include "window.h"
 #include "control.h"
 #include "action.h"
-#include "utils/log.h"
+#include "guilib\GUIWindowManager.h"
+#include "Application.h"
+#include "utils\log.h"
+#include "interfaces\python\XBPython.h"
 
 using namespace PYXBMC;
 
-// TODO: Full implementation requires CGUIWindow, CGUIWindowManager, CAction
-// These stubs provide the class skeleton matching xbmc4xbox
-
 CGUIPythonWindow::CGUIPythonWindow(int id)
-// TODO: : CGUIWindow(id, "")
+: CGUIWindow(id, "")
 {
-	m_iWindowId = id;
 	pCallbackWindow = NULL;
-	m_actionEvent = NULL; // TODO: CreateEvent(NULL, true, false, NULL);
+	m_actionEvent = CreateEvent(NULL, true, false, NULL);
 	m_loadOnDemand = false;
 }
 
 CGUIPythonWindow::~CGUIPythonWindow(void)
 {
-	// TODO: CloseHandle(m_actionEvent);
+	CloseHandle(m_actionEvent);
+}
+
+bool CGUIPythonWindow::OnAction(const CAction &action)
+{
+	// call the base class first, then call python
+	bool ret = CGUIWindow::OnAction(action);
+
+	// workaround - for scripts which try to access the active control (focused) when there is none.
+	// for example - the case when the mouse enters the screen.
+	CGUIControl *pControl = GetFocusedControl();
+	if (action.IsMouse() && !pControl)
+		return ret;
+
+	if (pCallbackWindow)
+	{
+		PyXBMCAction* inf = new PyXBMCAction;
+		inf->pObject = Action_FromAction(action);
+		inf->pCallbackWindow = pCallbackWindow;
+
+		// aquire lock?
+		g_pythonParser.AddPendingCall(Py_XBMC_Event_OnAction, inf);
+		PulseActionEvent();
+	}
+	return ret;
+}
+
+bool CGUIPythonWindow::OnBack(int actionID)
+{
+	// if we have a callback window then python handles the closing
+	if (!pCallbackWindow)
+		return CGUIWindow::OnBack(actionID);
+	return true;
+}
+
+bool CGUIPythonWindow::OnMessage(CGUIMessage& message)
+{
+	switch (message.GetMessage())
+	{
+		case GUI_MSG_WINDOW_DEINIT:
+		{
+			g_windowManager.ShowOverlay(OVERLAY_STATE_SHOWN);
+		}
+		break;
+
+		case GUI_MSG_WINDOW_INIT:
+		{
+			CGUIWindow::OnMessage(message);
+			g_windowManager.ShowOverlay(OVERLAY_STATE_HIDDEN);
+			return true;
+		}
+		break;
+
+		case GUI_MSG_CLICKED:
+		{
+			int iControl=message.GetSenderId();
+			if (pCallbackWindow)
+			{
+				PyXBMCAction* inf = new PyXBMCAction;
+				inf->pObject = NULL;
+				// find python control object with same iControl
+				std::vector<Control*>::iterator it = ((PYXBMC::Window*)pCallbackWindow)->vecControls.begin();
+				while (it != ((PYXBMC::Window*)pCallbackWindow)->vecControls.end())
+				{
+					Control* pControl = *it;
+					if (pControl->iControlId == iControl)
+					{
+						inf->pObject = (PyObject*)pControl;
+						Py_INCREF(inf->pObject);
+						break;
+					}
+					++it;
+				}
+				// did we find our control?
+				if (inf->pObject)
+				{
+					// currently we only accept messages from a button or controllist with a select action
+					if ((ControlList_CheckExact(inf->pObject) && (message.GetParam1() == ACTION_SELECT_ITEM || message.GetParam1() == ACTION_MOUSE_LEFT_CLICK)) ||
+						ControlButton_CheckExact(inf->pObject) || ControlRadioButton_CheckExact(inf->pObject) ||
+						ControlCheckMark_CheckExact(inf->pObject))
+					{
+						// create a new call and set it in the python queue
+						inf->pCallbackWindow = pCallbackWindow;
+
+						// aquire lock?
+						g_pythonParser.AddPendingCall(Py_XBMC_Event_OnControl, inf);
+						PulseActionEvent();
+
+						// return true here as we are handling the event
+						return true;
+					}
+				}
+			}
+		}
+		break;
+	}
+
+	return CGUIWindow::OnMessage(message);
 }
 
 void CGUIPythonWindow::SetCallbackWindow(PyObject *object)
@@ -51,36 +147,54 @@ void CGUIPythonWindow::SetCallbackWindow(PyObject *object)
 
 void CGUIPythonWindow::WaitForActionEvent(unsigned int timeout)
 {
-	// TODO: WaitForSingleObject(m_actionEvent, timeout);
-	// TODO: ResetEvent(m_actionEvent);
+	g_pythonParser.WaitForEvent(m_actionEvent, timeout);
+	ResetEvent(m_actionEvent);
 }
 
 void CGUIPythonWindow::PulseActionEvent()
 {
-	// TODO: SetEvent(m_actionEvent);
+	SetEvent(m_actionEvent);
 }
 
-// Callback dispatchers - called via Py_AddPendingCall
-int Py_XBMC_Event_OnAction(void* arg)
+/*
+ * called from python library!
+ */
+int Py_XBMC_Event_OnControl(void* arg)
 {
-	PyXBMCAction* action = (PyXBMCAction*)arg;
-	if (action)
+	if (arg != NULL)
 	{
-		// TODO: Dispatch to Python callback window's onAction method
-		// PyObject_CallMethod(action->pCallbackWindow, "onAction", "(O)", action->pObject);
+		PyXBMCAction* action = (PyXBMCAction*)arg;
+		PyObject *ret = PyObject_CallMethod(action->pCallbackWindow, (char*)"onControl", (char*)"(O)", action->pObject);
+		if (ret)
+		{
+			Py_DECREF(ret);
+		}
 		Py_XDECREF(action->pObject);
 		delete action;
 	}
 	return 0;
 }
 
-int Py_XBMC_Event_OnControl(void* arg)
+/*
+ * called from python library!
+ */
+int Py_XBMC_Event_OnAction(void* arg)
 {
-	PyXBMCAction* action = (PyXBMCAction*)arg;
-	if (action)
+	if (arg != NULL)
 	{
-		// TODO: Dispatch to Python callback window's onClick method
-		// PyObject_CallMethod(action->pCallbackWindow, "onClick", "(O)", action->pObject);
+		PyXBMCAction* action = (PyXBMCAction*)arg;
+		Action *pAction= (Action *)action->pObject;
+
+		PyObject *ret = PyObject_CallMethod(action->pCallbackWindow, (char*)"onAction", (char*)"(O)", pAction);
+		if (ret)
+		{
+			Py_DECREF(ret);
+		}
+		else
+		{
+			CLog::Log(LOGERROR,"Exception in python script's onAction");
+			PyErr_Print();
+		}
 		Py_XDECREF(action->pObject);
 		delete action;
 	}

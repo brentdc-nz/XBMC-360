@@ -88,6 +88,7 @@ CApplication::CApplication()
 : m_ctrDpad(220, 220), m_itemCurrentFile(new CFileItem), m_progressTrackingItem(new CFileItem)
 {
 	m_pPlayer = NULL;
+	m_eForcedNextPlayer = EPC_NONE;
 	m_iPlaySpeed = 1;
 	m_strPlayListFile = "";
 	m_bPlaybackStarting = false;
@@ -1902,7 +1903,9 @@ bool CApplication::PlayFile(const CFileItem& item, bool bRestart)
 
 	if (bRestart)
 	{
-		if (m_eCurrentPlayer == EPC_NONE)
+		if (m_eForcedNextPlayer != EPC_NONE)
+			eNewCore = m_eForcedNextPlayer;
+		else if (m_eCurrentPlayer == EPC_NONE)
 			eNewCore = CPlayerCoreFactory::GetDefaultPlayer(item);
 		else
 			eNewCore = m_eCurrentPlayer;
@@ -1910,7 +1913,31 @@ bool CApplication::PlayFile(const CFileItem& item, bool bRestart)
 	else
 	{
 		eNewCore = CPlayerCoreFactory::GetDefaultPlayer(item);
+
+		if (m_eForcedNextPlayer != EPC_NONE)
+			eNewCore = m_eForcedNextPlayer;
 	}
+
+	// This really aught to be inside !bRestart, but since PlayStack
+	// uses that to init playback, we have to keep it outside	
+	int playlist = g_playlistPlayer.GetCurrentPlaylist();
+	
+	if (playlist == PLAYLIST_VIDEO && g_playlistPlayer.GetPlaylist(playlist).size() > 1)
+	{
+		// Playing from a playlist by the looks
+		// don't switch to fullscreen if we are not playing the first item...
+		options.fullscreen = !g_playlistPlayer.HasPlayedFirstFile() && g_advancedSettings.m_fullScreenOnMovieStart && !g_settings.m_bStartVideoWindowed;
+	}
+	// TODO: stacked items (m_currentStack) not ported, keeps the fullscreen
+	// decision for the first part of a stack here
+	else
+		options.fullscreen = g_advancedSettings.m_fullScreenOnMovieStart && !g_settings.m_bStartVideoWindowed;
+
+	// Reset m_bStartVideoWindowed as it's a temp setting
+	g_settings.m_bStartVideoWindowed = false;
+	
+	// Reset any forced player
+	m_eForcedNextPlayer = EPC_NONE;
 
 	// We should restart the player, unless the previous and next tracks are using
 	// one of the players that allows gapless playback (paplayer, dvdplayer)
@@ -1935,7 +1962,6 @@ bool CApplication::PlayFile(const CFileItem& item, bool bRestart)
 		// Don't hold graphicscontext here since player
 		// may wait on another thread, that requires gfx
 //		CSingleExit ex(g_graphicsContext);
-		options.fullscreen = true;
 		bResult = m_pPlayer->OpenFile(item, options);
 	}
 	else
@@ -1965,7 +1991,7 @@ bool CApplication::PlayFile(const CFileItem& item, bool bRestart)
 				g_windowManager.ActivateWindow(WINDOW_FULLSCREEN_VIDEO);
 
 			// if player didn't manage to switch to fullscreen by itself do it here
-			if(g_renderManager.IsStarted()
+			if(options.fullscreen && g_renderManager.IsStarted()
 				&& g_windowManager.GetActiveWindow() != WINDOW_FULLSCREEN_VIDEO)
 			{
 				SwitchToFullScreen();
@@ -2332,10 +2358,22 @@ void CApplication::ResetScreenSaver()
 {
 	// Reset our timers
 	m_shutdownTimer.StartZero();
+	m_idleTimer.StartZero();
 
 	// Screen saver timer is reset only if we're not already in screensaver mode
 	if(!m_bScreenSave)
 		m_screenSaverTimer.StartZero();
+}
+
+int CApplication::GlobalIdleTime()
+{
+	if(!m_idleTimer.IsRunning())
+	{
+		m_idleTimer.Stop();
+		m_idleTimer.StartZero();
+	}
+
+	return (int)m_idleTimer.GetElapsedSeconds();
 }
 
 bool CApplication::ResetScreenSaverWindow()

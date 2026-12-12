@@ -11,6 +11,13 @@
 #include <fcntl.h>
 #endif
 
+#ifdef _XBOX
+/* write() and lseek() are only weak aliases in the Xbox 360 CRT; the network
+   stack's socket versions would win the link. Call the runtime's own names. */
+#define write(fd, buf, cnt)        _write(fd, buf, cnt)
+#define lseek(fd, off, whence)     _lseeki64(fd, off, whence)
+#endif
+
 #define OFF(x) offsetof(PyTracebackObject, x)
 
 #define PUTS(fd, str) write(fd, str, (int)strlen(str))

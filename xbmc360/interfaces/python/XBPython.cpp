@@ -43,6 +43,7 @@ XBPython::XBPython()
 	m_iDllScriptCounter = 0;
 	m_finalizeTime = 0;
 	m_bFinalizeScheduled = false;
+	m_globalEvent = NULL;
 	bStartup = false;
 	bLogin = false;
 }
@@ -89,6 +90,10 @@ void XBPython::Initialize()
 
 		// Initialize Python interpreter (no site module on Xbox 360)
 		Py_NoSiteFlag = 1;
+
+		// The standard library must already be on sys.path while Py_Initialize()
+		// runs: it imports the encodings package to set up builtins.open.
+		Py_SetPath(PYTHON_PATH);
 		Py_Initialize();
 		PyEval_InitThreads();
 
@@ -105,9 +110,9 @@ void XBPython::Initialize()
 			"class XBMCOutput:\n"
 			"    def write(self, data):\n"
 			"        if data and data.strip():\n"
-			"            xbmc.log(data.rstrip(), xbmc.LOGINFO)\n"
+			"            xbmc.log(data.rstrip(), xbmc.LOGNOTICE)\n"
 			"    def close(self):\n"
-			"        xbmc.log('.', xbmc.LOGINFO)\n"
+			"        xbmc.log('.', xbmc.LOGNOTICE)\n"
 			"    def flush(self):\n"
 			"        pass\n"
 			"\n"
@@ -126,6 +131,9 @@ void XBPython::Initialize()
 
 		// Release the GIL so other threads can acquire it
 		PyEval_SaveThread();
+
+		// Used to wake up script threads waiting for an action event (see WaitForEvent)
+		m_globalEvent = CreateEvent(NULL, true, false, NULL);
 
 		m_bInitialized = true;
 		CLog::Log(LOGINFO, "XBPython: Python %s initialized successfully", PY_VERSION);
@@ -154,6 +162,12 @@ void XBPython::FinalizeImmediate()
 		m_bInitialized = false;
 		m_bFinalizeScheduled = false;
 		CLog::Log(LOGINFO, "XBPython: Finalizing Python - no scripts running");
+
+		if (m_globalEvent)
+		{
+			CloseHandle(m_globalEvent);
+			m_globalEvent = NULL;
+		}
 
 		PyEval_RestoreThread(m_mainThreadState);
 		Py_Finalize();
@@ -193,7 +207,7 @@ void XBPython::Process()
 
 		if (FileExist(strAutoExecPy))
 		{
-			CLog::Log(LOGINFO, "XBPython: Running autoexec.py (%s)", strAutoExecPy.c_str());
+			CLog::Log(LOGNOTICE, "XBPython: Running autoexec.py (%s)", strAutoExecPy.c_str());
 
 			// We need to make sure the network is up in case the start scripts require network
 			g_application.getNetwork().WaitForSetup(5000);
@@ -428,7 +442,51 @@ void XBPython::UnregisterPythonPlayerCallBack(IPlayerCallback* pCallback)
 
 void XBPython::PulseGlobalEvent()
 {
-	// Currently a no-op. Could signal an event to wake sleeping threads.
+	if (m_globalEvent)
+		SetEvent(m_globalEvent);
+}
+
+void XBPython::WaitForEvent(HANDLE hEvent, DWORD timeout)
+{
+	// wait for either this event or our global event
+	if (!m_globalEvent)
+	{
+		WaitForSingleObject(hEvent, timeout);
+		return;
+	}
+	HANDLE handles[2] = { hEvent, m_globalEvent };
+	WaitForMultipleObjects(2, handles, FALSE, timeout);
+	ResetEvent(m_globalEvent);
+}
+
+int XBPython::AddPendingCall(int (*func)(void *), void *arg)
+{
+	int ret = -1;
+	if (m_bInitialized)
+	{
+		CSingleLock lock(m_critPendingCalls);
+		PyPendingCall call = { func, arg };
+		ret = (int)m_vecPendingCalls.size();
+		m_vecPendingCalls.push_back(call);
+	}
+	return ret;
+}
+
+int XBPython::MakePendingCalls()
+{
+	int ret = 0;
+	std::vector<PyPendingCall> vec;
+	{
+		// take the whole queue before running anything, the callbacks may
+		// call back into XBPython and must not hold the lock
+		CSingleLock lock(m_critPendingCalls);
+		if (m_vecPendingCalls.empty())
+			return 0;
+		vec.swap(m_vecPendingCalls);
+	}
+	for (size_t i = 0; i < vec.size(); i++)
+		ret = vec[i].func(vec[i].arg);
+	return ret;
 }
 
 void XBPython::OnPlayBackStarted()

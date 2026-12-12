@@ -29,6 +29,11 @@ public:
 
 	void GetReleaseDate(SYSTEMTIME& dateTime) const;
 	CStdString GetYearString() const;
+	const CStdString& GetMusicBrainzTrackID() const;
+	const CStdString& GetMusicBrainzArtistID() const;
+	const CStdString& GetMusicBrainzAlbumID() const;
+	const CStdString& GetMusicBrainzAlbumArtistID() const;
+	const CStdString& GetMusicBrainzTRMID() const;
 	const CStdString& GetComment() const;
 	const CStdString& GetLyrics() const;
 	const CStdString& GetLastPlayed() const;
@@ -49,6 +54,11 @@ public:
 	void SetTrackAndDiskNumber(int iTrackAndDisc);
 	void SetDuration(int iSec);
 	void SetLoaded(bool bOnOff = true);
+	void SetMusicBrainzTrackID(const CStdString& strTrackID);
+	void SetMusicBrainzArtistID(const CStdString& strArtistID);
+	void SetMusicBrainzAlbumID(const CStdString& strAlbumID);
+	void SetMusicBrainzAlbumArtistID(const CStdString& strAlbumArtistID);
+	void SetMusicBrainzTRMID(const CStdString& strTRMID);
 	void SetComment(const CStdString& comment);
 	void SetLyrics(const CStdString& lyrics);
 	void SetRating(char rating);
@@ -69,6 +79,11 @@ protected:
 	CStdString m_strAlbum;
 	CStdString m_strAlbumArtist;
 	CStdString m_strGenre;
+	CStdString m_strMusicBrainzTrackID;
+	CStdString m_strMusicBrainzArtistID;
+	CStdString m_strMusicBrainzAlbumID;
+	CStdString m_strMusicBrainzAlbumArtistID;
+	CStdString m_strMusicBrainzTRMID;
 	CStdString m_strComment;
 	CStdString m_strLyrics;
 	CStdString m_strLastPlayed;

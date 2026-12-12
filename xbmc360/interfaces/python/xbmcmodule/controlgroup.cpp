@@ -20,6 +20,7 @@
 
 #include "control.h"
 #include "pyutil.h"
+#include "guilib\GUIControlGroup.h"
 
 using namespace std;
 
@@ -29,32 +30,62 @@ extern "C" {
 
 namespace PYXBMC
 {
-	PyObject* ControlGroup_New(PyTypeObject *type, PyObject *args, PyObject *kwds)
+	PyObject * ControlGroup_New (PyTypeObject *type, PyObject *args, PyObject *kwds)
 	{
+		static const char *keywords[] = {
+			"x", "y", "width", "height", NULL
+		};
+
 		ControlGroup *self;
+		int ret;
 
-		self = (ControlGroup*)type->tp_alloc(type, 0);
-		if (!self) return NULL;
-
-		if (!PyArg_ParseTuple(args, (char*)"iiii",
-			&self->dwPosX, &self->dwPosY, &self->dwWidth, &self->dwHeight))
+		self = (ControlGroup *) type->tp_alloc (type, 0);
+		if (!self)
 		{
-			Py_DECREF(self);
 			return NULL;
 		}
 
-		self->pGUIControl = NULL;
-		return (PyObject*)self;
+		ret = PyArg_ParseTupleAndKeywords(args,
+			kwds,
+			(char*)"llll",
+			(char**)keywords,
+			&self->dwPosX,
+			&self->dwPosY,
+			&self->dwWidth,
+			&self->dwHeight);
+		if (!ret)
+		{
+			Py_DECREF (self);
+			return NULL;
+		}
+
+		return (PyObject *) self;
 	}
 
-	void ControlGroup_Dealloc(ControlGroup* self)
+
+	void ControlGroup_Dealloc (ControlGroup *self)
 	{
-		Py_TYPE(self)->tp_free((PyObject*)self);
+		Py_TYPE(self)->tp_free ((PyObject *) self);
 	}
+
+
+	CGUIControl *
+	ControlGroup_Create (ControlGroup *pCtrl)
+	{
+		pCtrl->pGUIControl = new CGUIControlGroup(pCtrl->iParentId,
+												pCtrl->iControlId,
+												(float) pCtrl->dwPosX,
+												(float) pCtrl->dwPosY,
+												(float) pCtrl->dwWidth,
+												(float) pCtrl->dwHeight);
+		return pCtrl->pGUIControl;
+	}
+
 
 	PyMethodDef ControlGroup_methods[] = {
 		{NULL, NULL, 0, NULL}
 	};
+
 
 	PyDoc_STRVAR(controlGroup__doc__,
 		"ControlGroup class.\n"

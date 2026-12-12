@@ -657,10 +657,12 @@ PyObject *PyErr_SetExcFromWindowsErrWithUnicodeFilename(
     int ierr,
     const Py_UNICODE *filename)
 {
-    PyObject *name = filename ?
-                     PyUnicode_FromUnicode(filename, wcslen(filename)) :
-             NULL;
-    PyObject *ret = PyErr_SetExcFromWindowsErrWithFilenameObjects(exc,
+    PyObject *name;
+    PyObject *ret;
+    name = filename ?
+           PyUnicode_FromUnicode(filename, wcslen(filename)) :
+           NULL;
+    ret = PyErr_SetExcFromWindowsErrWithFilenameObjects(exc,
                                                                  ierr,
                                                                  name,
                                                                  NULL);
@@ -678,13 +680,14 @@ PyObject *PyErr_SetFromWindowsErr(int ierr)
     return PyErr_SetExcFromWindowsErrWithFilename(PyExc_OSError,
                                                   ierr, NULL);
 }
-
 PyObject *PyErr_SetFromWindowsErrWithFilename(
     int ierr,
     const char *filename)
 {
-    PyObject *name = filename ? PyUnicode_DecodeFSDefault(filename) : NULL;
-    PyObject *result = PyErr_SetExcFromWindowsErrWithFilenameObjects(
+    PyObject *name;
+    PyObject *result;
+    name = filename ? PyUnicode_DecodeFSDefault(filename) : NULL;
+    result = PyErr_SetExcFromWindowsErrWithFilenameObjects(
                                                   PyExc_OSError,
                                                   ierr, name, NULL);
     Py_XDECREF(name);
@@ -695,10 +698,12 @@ PyObject *PyErr_SetFromWindowsErrWithUnicodeFilename(
     int ierr,
     const Py_UNICODE *filename)
 {
-    PyObject *name = filename ?
-                     PyUnicode_FromUnicode(filename, wcslen(filename)) :
-             NULL;
-    PyObject *result = PyErr_SetExcFromWindowsErrWithFilenameObjects(
+    PyObject *name;
+    PyObject *result;
+    name = filename ?
+           PyUnicode_FromUnicode(filename, wcslen(filename)) :
+           NULL;
+    result = PyErr_SetExcFromWindowsErrWithFilenameObjects(
                                                   PyExc_OSError,
                                                   ierr, name, NULL);
     Py_XDECREF(name);

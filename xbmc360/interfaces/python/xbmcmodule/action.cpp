@@ -20,6 +20,7 @@
 
 #include "action.h"
 #include "pyutil.h"
+#include "guilib\Key.h"
 
 using namespace std;
 
@@ -51,6 +52,20 @@ namespace PYXBMC
 	{
 		self->strAction.~string();
 		Py_TYPE(self)->tp_free((PyObject*)self);
+	}
+
+	PyObject* Action_FromAction(const CAction& action)
+	{
+		Action* pyAction = (Action*)Action_Type.tp_alloc(&Action_Type, 0);
+		if (!pyAction) return NULL;
+		new(&pyAction->strAction) string();
+		pyAction->id = action.GetID();
+		pyAction->buttonCode = action.GetButtonCode();
+		pyAction->fAmount1 = action.GetAmount();
+		pyAction->fAmount2 = action.GetAmount(1);
+		pyAction->fRepeat = action.GetRepeat();
+		pyAction->strAction = action.GetName().c_str();
+		return (PyObject*)pyAction;
 	}
 
 	PyObject* Action_RichCompare(Action* obj1, PyObject* obj2, int method)
