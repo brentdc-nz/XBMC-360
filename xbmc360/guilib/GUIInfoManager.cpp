@@ -9,6 +9,7 @@
 #include "utils\URIUtils.h"
 #include "Settings.h"
 #include "GUISettings.h"
+#include "GUIPassword.h"
 #include "dialogs\GUIDialogProgress.h"
 #include "ButtonTranslator.h"
 #include "GUIMediaWindow.h"
@@ -1019,8 +1020,7 @@ CStdString CGUIInfoManager::GetLabel(int info, int contextWindow)
 		}
 		break;
 		case SYSTEM_PROFILENAME:
-			// TODO: Profiles not ported - xbmc4xbox: strLabel = g_settings.GetCurrentProfile().getName();
-			strLabel = "Profile";
+			strLabel = g_settings.GetCurrentProfile().getName();
 			break;
 		case SYSTEM_ALARM_POS:
 		{
@@ -1305,12 +1305,10 @@ CStdString CGUIInfoManager::GetImage(int info, int contextWindow)
 		return g_weatherManager.GetInfo(WEATHER_IMAGE_CURRENT_ICON);
 	else if (info == SYSTEM_PROFILETHUMB)
 	{
-		// TODO: Profiles not ported - xbmc4xbox:
-		//   CStdString thumb = g_settings.GetCurrentProfile().getThumb();
-		//   if (thumb.IsEmpty())
-		//     thumb = "unknown-user.png";
-		//   return thumb;
-		return "unknown-user.png";
+		CStdString thumb = g_settings.GetCurrentProfile().getThumb();
+		if (thumb.IsEmpty())
+			thumb = "unknown-user.png";
+		return thumb;
 	}
 	else if (info == MUSICPLAYER_COVER)
 	{
@@ -1418,20 +1416,11 @@ bool CGUIInfoManager::GetBool(int condition1, int contextWindow, const CGUIListI
 	else if (condition == SYSTEM_LOGGEDON)
 		bReturn = !(g_windowManager.GetActiveWindow() == WINDOW_LOGIN_SCREEN);
 	else if (condition == SYSTEM_HAS_LOGINSCREEN)
-	{
-		// TODO: Profiles not ported - xbmc4xbox: bReturn = g_settings.UsingLoginScreen();
-		bReturn = false;
-	}
+		bReturn = g_settings.UsingLoginScreen();
 	else if (condition == SYSTEM_HASLOCKS)
-	{
-		// TODO: Profiles not ported - xbmc4xbox: bReturn = g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE;
-		bReturn = false;
-	}
+		bReturn = g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE;
 	else if (condition == SYSTEM_ISMASTER)
-	{
-		// TODO: Profiles not ported - xbmc4xbox: bReturn = g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE && g_passwordManager.bMasterUser;
-		bReturn = true;
-	}
+		bReturn = g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE && g_passwordManager.bMasterUser;
 	else if (condition == CONTAINER_HASFILES || condition == CONTAINER_HASFOLDERS)
 	{
 		CGUIWindow *pWindow = GetWindowWithCondition(contextWindow, WINDOW_CONDITION_IS_MEDIA_WINDOW);

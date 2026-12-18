@@ -98,6 +98,7 @@ public:
 	// --- Thumb/fanart helpers (signatures mirrored 1:1 from xbmc4xbox) -------
 	CStdString GetCachedVideoThumb() const;
 	CStdString GetCachedProgramThumb() const;
+	CStdString GetCachedProfileThumb() const;
 	CStdString GetCachedMusicThumb() const;
 	CStdString GetCachedPictureThumb() const;
 	CStdString GetCachedEpisodeThumb() const;
@@ -178,6 +179,10 @@ public:
 	int m_idepth;
 	int m_lStartOffset;
 	int m_lEndOffset;
+	LockType m_iLockMode;
+	CStdString m_strLockCode;
+	int m_iHasLock; // 0 - no lock 1 - lock, but unlocked 2 - locked
+	int m_iBadPwdCount;
 
 //private: // FIXME - Make private again!
 	CStdString m_strPath; // Complete path to item

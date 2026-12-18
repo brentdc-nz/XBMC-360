@@ -1,7 +1,7 @@
 #include "utils\Log.h"
 #include "guilib\dialogs\GUIDialogAudioSubtitleSettings.h"
 #include "guilib\dialogs\GUIDialogFileBrowser.h"
-//#include "GUIPassword.h" // TODO: Profiles not ported - xbmc4xbox: #include "GUIPassword.h"
+#include "GUIPassword.h"
 #include "utils\Util.h"
 #include "utils\URIUtils.h"
 #include "Application.h"
@@ -413,11 +413,10 @@ void CGUIDialogAudioSubtitleSettings::OnSettingChanged(SettingInfo &setting)
 	}
 	else if (setting.id == AUDIO_SETTINGS_MAKE_DEFAULT)
 	{
-		// TODO: Profiles not ported
-		// if (g_settings.GetCurrentProfile().settingsLocked() &&
-		//     g_settings.GetMasterProfile().getLockMode() != ::LOCK_MODE_EVERYONE)
-		//   if (!g_passwordManager.IsMasterLockUnlocked(true))
-		//     return;
+		if (g_settings.GetCurrentProfile().settingsLocked() &&
+			g_settings.GetMasterProfile().getLockMode() != ::LOCK_MODE_EVERYONE)
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return;
 
 		// prompt user if they are sure
 		if (CGUIDialogYesNo::ShowAndGetInput(12376, 750, 0, 12377))

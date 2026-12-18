@@ -7,7 +7,7 @@
 #include "PlayListPlayer.h"
 //#include "FileSystem\ZipManager.h"
 //#include "FileSystem\PluginDirectory.h"
-//#include "GUIPassword.h"
+#include "GUIPassword.h"
 #include "Application.h"
 #include "ApplicationMessenger.h"
 #include "xbox\network.h"

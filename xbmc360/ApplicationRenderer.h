@@ -23,7 +23,8 @@ private:
 	virtual void OnExit();
 	virtual void Process();
 	void UpdateBusyCount();
-	bool CopySurface(LPDIRECT3DSURFACE9 pSurfaceSource, const RECT* rcSource, LPDIRECT3DSURFACE9 pSurfaceDest, const RECT* rcDest);
+	bool CopySurface(LPDIRECT3DTEXTURE9 pTexture, const RECT* rcSource, LPDIRECT3DTEXTURE9 pTextureDest, const RECT* rcDest); // Xbox 360 port: replaces the Xbox 1 surface copy
+	HRESULT CreateImageSurface(UINT Width, UINT Height, D3DFORMAT Format, LPDIRECT3DTEXTURE9* ppTexture); // Xbox 360 port: replaces the Xbox 1 CreateImageSurface()
 
 	DWORD m_time;
 	bool m_enabled;
@@ -32,7 +33,7 @@ private:
 	int m_prevbusycount;
 	bool m_busyShown;
 	CCriticalSection m_criticalSection;
-	LPDIRECT3DSURFACE9 m_lpSurface;
+	LPDIRECT3DTEXTURE9 m_lpSurface; // Xbox 360 port: a texture, the front buffer is one on the 360
 	CGUIDialogBusy* m_pWindow;
 	RESOLUTION m_Resolution;
 };

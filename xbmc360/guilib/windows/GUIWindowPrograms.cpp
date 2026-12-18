@@ -7,6 +7,8 @@
 #include "utils\URIUtils.h"
 #include "filesystem\File.h"
 #include "utils\TimeUtils.h"
+#include "GUIPassword.h"
+#include "Settings.h"
 
 using namespace XFILE;
 
@@ -437,4 +439,31 @@ bool CGUIWindowPrograms::Update(const CStdString &strDirectory)
 
 	m_thumbLoader.Load(*m_vecItems);
 	return true;
+}
+
+CStdString CGUIWindowPrograms::GetStartFolder(const CStdString &dir)
+{
+	SetupShares();
+	VECSOURCES shares;
+	
+	m_rootDir.GetSources(shares);
+	bool bIsSourceName = false;
+	int iIndex = CUtil::GetMatchingSource(dir, shares, bIsSourceName);
+	
+	if (iIndex > -1)
+	{
+		if (iIndex < (int)shares.size() && shares[iIndex].m_iHasLock == 2)
+		{
+			CFileItem item(shares[iIndex]);
+			if (!g_passwordManager.IsItemUnlocked(&item,"programs"))
+				return "";
+		}
+		
+		if (bIsSourceName)
+			return shares[iIndex].strPath;
+			
+		return dir;
+	}
+	
+	return CGUIMediaWindow::GetStartFolder(dir);
 }

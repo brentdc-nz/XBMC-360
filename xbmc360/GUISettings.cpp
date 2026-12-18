@@ -228,6 +228,14 @@ void CGUISettings::Initialize()
 	AddCategory(4, "system", 13000);
 	AddInt(1, "system.shutdowntime", 357, 0, 0, 5, 120, SPIN_CONTROL_INT_PLUS, MASK_MINS, TEXT_OFF);
 
+	// !! Should be the last category, else disabling it will cause problems!
+	AddCategory(4, "masterlock", 12360);
+	AddString(1, "masterlock.lockcode"       , 20100, "-", BUTTON_CONTROL_STANDARD);
+	AddBool(4, "masterlock.startuplock"      , 20076,false);
+	AddBool(5, "masterlock.enableshutdown"   , 12362,false);
+	// hidden masterlock settings
+	AddInt(0,"masterlock.maxretries", 12364, 3, 3, 1, 100, SPIN_CONTROL_TEXT);
+
 	// Video settings
 	AddGroup(5, 3);
 	AddCategory(5, "videoplayer", 14086);
@@ -419,6 +427,22 @@ void CGUISettings::SetFloat(const char *strSetting, float fSetting)
 	// Assert here and write debug output
 	ASSERT(false);
 	CLog::Log(LOGDEBUG,"Error: Requested setting (%s) was not found.  It must be case-sensitive", strSetting);
+}
+
+void CGUISettings::LoadMasterLock(TiXmlElement *pRootElement)
+{
+	std::map<CStdString,CSetting*>::iterator it = m_SettingsMap.find("masterlock.enableshutdown");
+	if (it != m_SettingsMap.end())
+		LoadFromXML(pRootElement, it);
+	it = m_SettingsMap.find("masterlock.maxretries");
+	if (it != m_SettingsMap.end())
+		LoadFromXML(pRootElement, it);
+	it = m_SettingsMap.find("masterlock.startuplock");
+	if (it != m_SettingsMap.end())
+		LoadFromXML(pRootElement, it);
+	it = m_SettingsMap.find("autodetect.nickname");
+	if (it != m_SettingsMap.end())
+		LoadFromXML(pRootElement, it);
 }
 
 void CGUISettings::AddInt(int iOrder, const char *strSetting, int iLabel, int iData, int iMin, int iStep, int iMax, int iControlType, const char *strFormat)

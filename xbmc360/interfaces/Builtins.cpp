@@ -3,8 +3,11 @@
 #include "Builtins.h"
 #include "FileItem.h"
 #include "Settings.h"
+#include "GUIPassword.h"
 #include "PlayListPlayer.h"
 #include "guilib\GUIWindowVideoBase.h"
+#include "guilib\GUIUserMessages.h"
+#include "guilib\windows\GUIWindowLoginScreen.h"
 #include "filesystem\Directory.h"
 #include "utils\StringUtils.h"
 #include "utils\Util.h"
@@ -18,6 +21,7 @@
 #include "guilib\LocalizeStrings.h"
 #include "utils\AlarmClock.h"
 #include "xbox\IoSupport.h"
+#include "xbox\Network.h"
 
 #include <vector>
 
@@ -180,6 +184,31 @@ int CBuiltins::Execute(const CStdString& execString)
 	{
 		g_application.getApplicationMessenger().Quit();
 	}
+	else if (execute.Equals("loadprofile") && g_settings.GetMasterProfile().getLockMode() == LOCK_MODE_EVERYONE)
+	{
+		int index = g_settings.GetProfileIndex(parameter);
+		if (index >= 0)
+			CGUIWindowLoginScreen::LoadProfile(index);
+	}
+	else if (execute.Equals("mastermode"))
+	{
+		if (g_passwordManager.bMasterUser)
+		{
+			g_passwordManager.bMasterUser = false;
+			g_passwordManager.LockSources(true);
+			// TODO: KaiToast not ported - xbmc4xbox: g_application.m_guiDialogKaiToast.QueueNotification(CGUIDialogKaiToast::Warning, g_localizeStrings.Get(20052),g_localizeStrings.Get(20053));
+		}
+		else if (g_passwordManager.IsMasterLockUnlocked(true))
+		{
+			g_passwordManager.LockSources(false);
+			g_passwordManager.bMasterUser = true;
+			// TODO: KaiToast not ported - xbmc4xbox: g_application.m_guiDialogKaiToast.QueueNotification(CGUIDialogKaiToast::Warning, g_localizeStrings.Get(20052),g_localizeStrings.Get(20054));
+		}
+
+		// TODO: video database directory cache not ported - xbmc4xbox: CUtil::DeleteVideoDatabaseDirectoryCache();
+		CGUIMessage msg(GUI_MSG_NOTIFY_ALL, 0, 0, GUI_MSG_UPDATE);
+		g_windowManager.SendMessage(msg);
+	}
 	else if (execute.Equals("reset")) // Will reset the Xbox, aka warm reboot
 	{
 		g_application.getApplicationMessenger().Reset();
@@ -258,6 +287,21 @@ int CBuiltins::Execute(const CStdString& execString)
 			if (window && window->IsDialog())
 				((CGUIDialog *)window)->Close(bForce);
 		}
+	}
+	else if (execute.Equals("system.logoff"))
+	{
+		if (g_windowManager.GetActiveWindow() == WINDOW_LOGIN_SCREEN || !g_settings.UsingLoginScreen())
+			return -1;
+
+		g_application.StopPlaying();
+		// TODO: Music scan dialog not ported - xbmc4xbox stops the music scan here
+
+		g_application.getNetwork().NetworkMessage(CNetwork::SERVICES_DOWN,1);
+		g_application.getNetwork().Deinitialize();
+		g_settings.LoadMasterForLogin();
+		g_passwordManager.bMasterUser = false;
+		g_windowManager.ActivateWindow(WINDOW_LOGIN_SCREEN);
+		g_application.getNetwork().SetupNetwork();
 	}
 	else if (execute.Equals("activatewindow") || execute.Equals("replacewindow"))
 	{

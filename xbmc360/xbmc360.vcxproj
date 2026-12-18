@@ -317,6 +317,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="AdvancedSettings.h" />
+    <ClInclude Include="GUIPassword.h" />
+    <ClInclude Include="Profile.h" />
     <ClInclude Include="Application.h" />
     <ClInclude Include="ApplicationMessenger.h" />
     <ClInclude Include="ApplicationRenderer.h" />
@@ -425,7 +427,10 @@
     <ClInclude Include="guilib\dialogs\GUIDialogFileBrowser.h" />
     <ClInclude Include="guilib\dialogs\GUIDialogAudioSubtitleSettings.h" />
     <ClInclude Include="guilib\dialogs\GUIDialogFullScreenInfo.h" />
+    <ClInclude Include="guilib\dialogs\GUIDialogGamepad.h" />
     <ClInclude Include="guilib\dialogs\GUIDialogKeyboard.h" />
+    <ClInclude Include="guilib\dialogs\GUIDialogLockSettings.h" />
+    <ClInclude Include="guilib\dialogs\GUIDialogProfileSettings.h" />
     <ClInclude Include="guilib\dialogs\GUIDialogMediaSource.h" />
     <ClInclude Include="guilib\dialogs\GUIDialogMuteBug.h" />
     <ClInclude Include="guilib\dialogs\GUIDialogNetworkSetup.h" />
@@ -540,6 +545,8 @@
     <ClInclude Include="guilib\windows\GUIWindowScreensaver.h" />
     <ClInclude Include="guilib\windows\GUIWindowSettings.h" />
     <ClInclude Include="guilib\windows\GUIWindowSettingsCategory.h" />
+    <ClInclude Include="guilib\windows\GUIWindowSettingsProfile.h" />
+    <ClInclude Include="guilib\windows\GUIWindowLoginScreen.h" />
     <ClInclude Include="guilib\windows\GUIWindowSystemInfo.h" />
     <ClInclude Include="guilib\windows\GUIWindowFileManager.h" />
     <ClInclude Include="guilib\windows\GUIWindowOSD.h" />
@@ -576,6 +583,7 @@
     <ClInclude Include="LangInfo.h" />
     <ClInclude Include="MediaManager.h" />
     <ClInclude Include="MediaSource.h" />
+    <ClInclude Include="PasswordManager.h" />
     <ClInclude Include="music\tags\MusicInfoTag.h" />
     <ClInclude Include="music\tags\LibID3Tag.h" />
     <ClInclude Include="music\tags\Id3Tag.h" />
@@ -686,6 +694,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AdvancedSettings.cpp" />
+    <ClCompile Include="Profile.cpp" />
+    <ClCompile Include="GUIPassword.cpp" />
     <ClCompile Include="Application.cpp">
       <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">..\xbox360 ffmpeg\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -774,8 +784,11 @@
     <ClCompile Include="guilib\dialogs\GUIDialogButtonMenu.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogContextMenu.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogFavourites.cpp" />
+    <ClCompile Include="guilib\dialogs\GUIDialogGamepad.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogFileBrowser.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogKeyboard.cpp" />
+    <ClCompile Include="guilib\dialogs\GUIDialogLockSettings.cpp" />
+    <ClCompile Include="guilib\dialogs\GUIDialogProfileSettings.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogMediaSource.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogMuteBug.cpp" />
     <ClCompile Include="guilib\dialogs\GUIDialogNetworkSetup.cpp" />
@@ -890,6 +903,8 @@
     <ClCompile Include="guilib\windows\GUIWindowScreensaver.cpp" />
     <ClCompile Include="guilib\windows\GUIWindowSettings.cpp" />
     <ClCompile Include="guilib\windows\GUIWindowSettingsCategory.cpp" />
+    <ClCompile Include="guilib\windows\GUIWindowSettingsProfile.cpp" />
+    <ClCompile Include="guilib\windows\GUIWindowLoginScreen.cpp" />
     <ClCompile Include="guilib\windows\GUIWindowSystemInfo.cpp" />
     <ClCompile Include="guilib\windows\GUIWindowFileManager.cpp" />
     <ClCompile Include="guilib\windows\GUIWindowOSD.cpp" />
@@ -1015,6 +1030,7 @@
     <ClCompile Include="LangInfo.cpp" />
     <ClCompile Include="MediaManager.cpp" />
     <ClCompile Include="MediaSource.cpp" />
+    <ClCompile Include="PasswordManager.cpp" />
     <ClCompile Include="music\tags\MusicInfoTag.cpp" />
     <ClCompile Include="music\tags\Id3Tag.cpp" />
     <ClCompile Include="music\tags\MusicInfoTagLoaderFactory.cpp" />

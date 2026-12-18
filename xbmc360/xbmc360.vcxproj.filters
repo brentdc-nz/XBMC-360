@@ -419,6 +419,12 @@
     <ClInclude Include="guilib\windows\GUIWindowSettingsCategory.h">
       <Filter>Header Files\guilib\windows</Filter>
     </ClInclude>
+    <ClInclude Include="guilib\windows\GUIWindowSettingsProfile.h">
+      <Filter>Header Files\guilib\windows</Filter>
+    </ClInclude>
+    <ClInclude Include="guilib\windows\GUIWindowLoginScreen.h">
+      <Filter>Header Files\guilib\windows</Filter>
+    </ClInclude>
     <ClInclude Include="guilib\LocalizeStrings.h">
       <Filter>Header Files\guilib</Filter>
     </ClInclude>
@@ -890,6 +896,12 @@
     <ClInclude Include="AdvancedSettings.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="GUIPassword.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Profile.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="utils\Idle.h">
       <Filter>Header Files\utils</Filter>
     </ClInclude>
@@ -1082,6 +1094,9 @@
     <ClInclude Include="MediaSource.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="PasswordManager.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="guilib\GUIUserMessages.h">
       <Filter>Header Files\guilib</Filter>
     </ClInclude>
@@ -1134,6 +1149,15 @@
       <Filter>Header Files\guilib</Filter>
     </ClInclude>
     <ClInclude Include="guilib\dialogs\GUIDialogKeyboard.h">
+      <Filter>Header Files\guilib\dialogs</Filter>
+    </ClInclude>
+    <ClInclude Include="guilib\dialogs\GUIDialogGamepad.h">
+      <Filter>Header Files\guilib\dialogs</Filter>
+    </ClInclude>
+    <ClInclude Include="guilib\dialogs\GUIDialogLockSettings.h">
+      <Filter>Header Files\guilib\dialogs</Filter>
+    </ClInclude>
+    <ClInclude Include="guilib\dialogs\GUIDialogProfileSettings.h">
       <Filter>Header Files\guilib\dialogs</Filter>
     </ClInclude>
     <ClInclude Include="utils\CharsetConverter.h">
@@ -1322,6 +1346,18 @@
     <ClInclude Include="filesystem\ZipFile.h">
       <Filter>Header Files\filesystem</Filter>
     </ClInclude>
+    <ClInclude Include="cores\DVDPlayer\DVDInputStreams\DVDInputStreamNavigator.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="cores\DVDPlayer\DVDInputStreams\DVDStateSerializer.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="cores\DVDPlayer\DVDInputStreams\DllDvdNav.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\LangCodeExpander.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Application.cpp">
@@ -1505,6 +1541,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="guilib\windows\GUIWindowSettingsCategory.cpp">
+      <Filter>Source Files\guilib\windows</Filter>
+    </ClCompile>
+    <ClCompile Include="guilib\windows\GUIWindowSettingsProfile.cpp">
+      <Filter>Source Files\guilib\windows</Filter>
+    </ClCompile>
+    <ClCompile Include="guilib\windows\GUIWindowLoginScreen.cpp">
       <Filter>Source Files\guilib\windows</Filter>
     </ClCompile>
     <ClCompile Include="guilib\LocalizeStrings.cpp">
@@ -1936,6 +1978,12 @@
     <ClCompile Include="AdvancedSettings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Profile.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="GUIPassword.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="utils\Idle.cpp">
       <Filter>Source Files\utils</Filter>
     </ClCompile>
@@ -2143,6 +2191,9 @@
     <ClCompile Include="MediaSource.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="PasswordManager.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="guilib\viewstates\GUIViewStateVideo.cpp">
       <Filter>Source Files\guilib\viewstates</Filter>
     </ClCompile>
@@ -2189,6 +2240,15 @@
       <Filter>Source Files\guilib</Filter>
     </ClCompile>
     <ClCompile Include="guilib\dialogs\GUIDialogKeyboard.cpp">
+      <Filter>Source Files\guilib\dialogs</Filter>
+    </ClCompile>
+    <ClCompile Include="guilib\dialogs\GUIDialogGamepad.cpp">
+      <Filter>Source Files\guilib\dialogs</Filter>
+    </ClCompile>
+    <ClCompile Include="guilib\dialogs\GUIDialogLockSettings.cpp">
+      <Filter>Source Files\guilib\dialogs</Filter>
+    </ClCompile>
+    <ClCompile Include="guilib\dialogs\GUIDialogProfileSettings.cpp">
       <Filter>Source Files\guilib\dialogs</Filter>
     </ClCompile>
     <ClCompile Include="utils\CharsetConverter.cpp">
@@ -2358,6 +2418,15 @@
     </ClCompile>
     <ClCompile Include="filesystem\ZipFile.cpp">
       <Filter>Source Files\filesystem</Filter>
+    </ClCompile>
+    <ClCompile Include="cores\DVDPlayer\DVDInputStreams\DVDInputStreamNavigator.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="cores\DVDPlayer\DVDInputStreams\DVDStateSerializer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="utils\LangCodeExpander.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -88,13 +88,15 @@ CStdString CSpecialProtocol::TranslatePath(const CURL &url)
 	else if (RootDir.Equals("userdata"))
 		URIUtils::AddFileToFolder(g_settings.GetUserDataFolder(), FileName, translatedPath);
 	else if (RootDir.Equals("database"))
-		URIUtils::AddFileToFolder(g_settings.GetUserDataFolder() + "\\Database", FileName, translatedPath);
+		URIUtils::AddFileToFolder(g_settings.GetDatabaseFolder(), FileName, translatedPath);
 	else if (RootDir.Equals("thumbnails"))
-		URIUtils::AddFileToFolder(g_settings.GetUserDataFolder() + "\\Thumbnails", FileName, translatedPath);
+		URIUtils::AddFileToFolder(g_settings.GetThumbnailsFolder(), FileName, translatedPath);
+	// Xbox 360 port: the playlists live in the profile's own folder - xbmc4xbox uses
+	// CUtil::MusicPlaylistsLocation() / CUtil::VideoPlaylistsLocation() (system.playlistspath setting)
 	else if (RootDir.Equals("musicplaylists"))
-		URIUtils::AddFileToFolder(g_settings.GetUserDataFolder() + "\\playlists\\music", FileName, translatedPath);
+		URIUtils::AddFileToFolder(g_settings.GetProfileUserDataFolder() + "\\playlists\\music", FileName, translatedPath);
 	else if (RootDir.Equals("videoplaylists"))
-		URIUtils::AddFileToFolder(g_settings.GetUserDataFolder() + "\\playlists\\video", FileName, translatedPath);
+		URIUtils::AddFileToFolder(g_settings.GetProfileUserDataFolder() + "\\playlists\\video", FileName, translatedPath);
 	else if (RootDir.Equals("skin"))
 		URIUtils::AddFileToFolder(g_graphicsContext.GetMediaDir(), FileName, translatedPath);
 	else if (RootDir.Equals("xbmc"))

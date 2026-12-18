@@ -7,7 +7,7 @@
 #include "guilib\GUIWindowManager.h"
 #include "guilib\GUIUserMessages.h"
 //#include "utils\RegExp.h" // TODO
-//#include "GUIPassword.h" // TODO
+#include "GUIPassword.h"
 #include "utils\md5.h"
 #include "utils\TimeUtils.h"
 //#include "xbox\XKGeneral.h" // TODO

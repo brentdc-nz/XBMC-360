@@ -8,7 +8,16 @@
 #include "URL.h"
 #include "filesystem\File.h"
 #include "filesystem\Directory.h"
+#include "filesystem\SpecialProtocol.h"
 #include "guilib\GUIInfoManager.h"
+#include "guilib\GUIWindowManager.h"
+#include "guilib\GUIUserMessages.h"
+#include "guilib\dialogs\GUIDialogYesNo.h"
+#include "guilib\windows\GUIWindowFileManager.h"
+#include "guilib\LocalizeStrings.h"
+#include "LangInfo.h"
+#include "ButtonTranslator.h"
+#include "utils\CharsetConverter.h"
 
 class CSettings g_settings;
 extern CStdString g_LoadErrorStr;
@@ -48,36 +57,21 @@ void CSettings::Initialize()
 	m_logFolder = "D:\\"; // Log file location //TODO: Set in App:Create
 	m_iSystemTimeTotalUp = 0;
 
-	// Create thumbnail cache directories
-	CreateDirectory("D:\\UserData", NULL);
-	CreateDirectory("D:\\UserData\\Thumbnails", NULL);
-	CreateDirectory("D:\\UserData\\Thumbnails\\Video", NULL);
-	CreateDirectory("D:\\UserData\\Thumbnails\\Music", NULL);
-	CreateDirectory("D:\\UserData\\Thumbnails\\Programs", NULL);
-	for (unsigned int hex = 0; hex < 16; hex++)
-	{
-		CStdString strHex;
-		strHex.Format("%x", hex);
-		CStdString strVideoSub;
-		strVideoSub.Format("D:\\UserData\\Thumbnails\\Video\\%s", strHex.c_str());
-		CreateDirectory(strVideoSub.c_str(), NULL);
-		CStdString strMusicSub;
-		strMusicSub.Format("D:\\UserData\\Thumbnails\\Music\\%s", strHex.c_str());
-		CreateDirectory(strMusicSub.c_str(), NULL);
-		CStdString strProgSub;
-		strProgSub.Format("D:\\UserData\\Thumbnails\\Programs\\%s", strHex.c_str());
-		CreateDirectory(strProgSub.c_str(), NULL);
-	}
+	m_usingLoginScreen = false;
+	m_lastUsedProfile = 0;
+	m_currentProfile = 0;
 }
 
 bool CSettings::Load()
 {
-	// Load settings file...
-	CLog::Log(LOGNOTICE, "loading %s", SETTINGS_FILE);
+	CSpecialProtocol::SetProfilePath(GetProfileUserDataFolder());
 
-	if(!LoadSettings(SETTINGS_FILE))
+	// Load settings file...
+	CLog::Log(LOGNOTICE, "loading %s", GetSettingsFile().c_str());
+
+	if(!LoadSettings(GetSettingsFile()))
 	{
-		CLog::Log(LOGERROR, "Unable to load %s, creating new %s with default values", SETTINGS_FILE, SETTINGS_FILE);
+		CLog::Log(LOGERROR, "Unable to load %s, creating new %s with default values", GetSettingsFile().c_str(), GetSettingsFile().c_str());
 		Save();
 		return false;
 	}
@@ -91,7 +85,7 @@ bool CSettings::Load()
 	m_programSources.clear();
 	m_videoSources.clear();
 
-	CStdString strXMLFile = SOURCES_FILE; //GetSourcesFile(); // TODO
+	CStdString strXMLFile = GetSourcesFile();
 
 	CLog::Log(LOGNOTICE, "%s", strXMLFile.c_str());
 	TiXmlDocument xmlDoc;
@@ -220,13 +214,13 @@ void CSettings::Save() const
 		// for every screen when the application is stopping.
 		return;
 	}
-	if (!SaveSettings(SETTINGS_FILE))
+	if (!SaveSettings(GetSettingsFile()))
 	{
-		CLog::Log(LOGERROR, "Unable to save settings to D:\\settings.xml");
+		CLog::Log(LOGERROR, "Unable to save settings to %s", GetSettingsFile().c_str());
 	}
 }
 
-bool CSettings::SaveSettings(const CStdString& strSettingsFile) const
+bool CSettings::SaveSettings(const CStdString& strSettingsFile, CGUISettings *localSettings /* = NULL */) const
 {
 	TiXmlDocument xmlDoc;
 	TiXmlElement xmlRootElement("settings");
@@ -290,9 +284,190 @@ bool CSettings::SaveSettings(const CStdString& strSettingsFile) const
 		SetViewState(pNode, "musicfiles", m_viewStateMusicFiles);
 	}
 
-	g_guiSettings.SaveXML(pRoot);
+	if (localSettings) // local settings to save
+		localSettings->SaveXML(pRoot);
+	else // save the global settings
+		g_guiSettings.SaveXML(pRoot);
+
+	// For mastercode
+	SaveProfiles(PROFILES_FILE);
 
 	return xmlDoc.SaveFile(strSettingsFile);
+}
+
+bool CSettings::LoadProfile(unsigned int index)
+{
+	unsigned int oldProfile = m_currentProfile;
+	m_currentProfile = index;
+	
+	CStdString strOldSkin = g_guiSettings.GetString("lookandfeel.skin");
+	CStdString strOldFont = g_guiSettings.GetString("lookandfeel.font");
+	CStdString strOldTheme = g_guiSettings.GetString("lookandfeel.skintheme");
+	CStdString strOldColors = g_guiSettings.GetString("lookandfeel.skincolors");
+	
+	//int iOldRes = g_guiSettings.GetInt("videoscreen.resolution");
+	if (Load())
+	{
+		CreateProfileFolders();
+		// initialize our charset converter
+		g_charsetConverter.reset();
+		// Load the langinfo to have user charset <-> utf-8 conversion
+		CStdString strLanguage = g_guiSettings.GetString("locale.language");
+		strLanguage[0] = toupper(strLanguage[0]);
+		CStdString strLangInfoPath;
+		strLangInfoPath.Format("special://xbmc/language/%s/langinfo.xml", strLanguage.c_str());
+		CLog::Log(LOGINFO, "load language info file:%s", strLangInfoPath.c_str());
+		g_langInfo.Load(strLangInfoPath);
+		// TODO: keyboardLayoutConfiguration not ported - xbmc4xbox: g_keyboardLayoutConfiguration.Load(...)
+		CButtonTranslator::GetInstance().Load();
+		g_localizeStrings.Load("special://xbmc/language/", strLanguage);
+		g_infoManager.ResetCache();
+		g_infoManager.ResetLibraryBools();
+		// always reload the skin - we need it for the new language strings
+		g_application.LoadSkin(g_guiSettings.GetString("lookandfeel.skin"));
+		
+		if (m_currentProfile != 0)
+		{
+			TiXmlDocument doc;
+			if (doc.LoadFile(URIUtils::AddFileToFolder(GetUserDataFolder(),"guisettings.xml")))
+				g_guiSettings.LoadMasterLock(doc.RootElement());
+		}
+		
+		// TODO: fan / LED control not ported - xbmc4xbox starts CFanController and g_application.StartLEDControl() here
+		// init windows
+		CGUIMessage msg(GUI_MSG_NOTIFY_ALL,0,0,GUI_MSG_WINDOW_RESET);
+		g_windowManager.SendMessage(msg);
+		// TODO: database directory caches not ported - xbmc4xbox: CUtil::DeleteMusicDatabaseDirectoryCache(); CUtil::DeleteVideoDatabaseDirectoryCache();
+		return true;
+	}
+	
+	m_currentProfile = oldProfile;
+	return false;
+}
+
+bool CSettings::DeleteProfile(unsigned int index)
+{
+	const CProfile *profile = GetProfile(index);
+	
+	if (!profile)
+		return false;
+	
+	CGUIDialogYesNo* dlgYesNo = (CGUIDialogYesNo*)g_windowManager.GetWindow(WINDOW_DIALOG_YES_NO);
+	
+	if (dlgYesNo)
+	{
+		CStdString message;
+		CStdString str = g_localizeStrings.Get(13201);
+		message.Format(str.c_str(), profile->getName());
+		dlgYesNo->SetHeading(13200);
+		dlgYesNo->SetLine(0, message);
+		dlgYesNo->SetLine(1, "");
+		dlgYesNo->SetLine(2, "");
+		dlgYesNo->DoModal();
+		
+		if (dlgYesNo->IsConfirmed())
+		{
+			// Delete profile
+			CStdString strDirectory = profile->getDirectory();
+			m_vecProfiles.erase(m_vecProfiles.begin()+index);
+			
+			if (index == m_currentProfile)
+			{
+				LoadProfile(0);
+				Save();
+			}
+			
+			CFileItem item(URIUtils::AddFileToFolder(GetUserDataFolder(), strDirectory));
+			item.SetPath(URIUtils::AddFileToFolder(GetUserDataFolder(), strDirectory + "\\"));
+			item.m_bIsFolder = true;
+			item.Select(true);
+			CGUIWindowFileManager::DeleteItem(&item);
+		}
+		else
+			return false;
+	}
+	
+	SaveProfiles(PROFILES_FILE);
+	return true;
+}
+
+void CSettings::DeleteAllProfiles()
+{
+	m_vecProfiles.erase(g_settings.m_vecProfiles.begin()+1,g_settings.m_vecProfiles.end());
+}
+
+void CSettings::LoadProfiles(const CStdString& profilesFile)
+{
+	// Clear out our profiles
+	m_vecProfiles.clear();
+	TiXmlDocument profilesDoc;
+	
+	if (XFILE::CFile::Exists(profilesFile))
+	{
+		if (profilesDoc.LoadFile(profilesFile))
+		{
+			TiXmlElement *rootElement = profilesDoc.RootElement();
+			
+			if (rootElement && strcmpi(rootElement->Value(),"profiles") == 0)
+			{
+				XMLUtils::GetUInt(rootElement, "lastloaded", m_lastUsedProfile);
+				XMLUtils::GetBoolean(rootElement, "useloginscreen", m_usingLoginScreen);
+				TiXmlElement* pProfile = rootElement->FirstChildElement("profile");
+				CStdString defaultDir("special://home/userdata");
+				
+				if (!XFILE::CDirectory::Exists(defaultDir))
+					defaultDir = "special://xbmc/userdata";
+				
+				while (pProfile)
+				{
+					CProfile profile(defaultDir);
+					profile.Load(pProfile);
+					m_vecProfiles.push_back(profile);
+					pProfile = pProfile->NextSiblingElement("profile");
+				}
+			}
+			else
+				CLog::Log(LOGERROR, "Error loading %s, no <profiles> node", profilesFile.c_str());
+		}
+		else
+			CLog::Log(LOGERROR, "Error loading %s, Line %d\n%s", profilesFile.c_str(), profilesDoc.ErrorRow(), profilesDoc.ErrorDesc());
+	}
+	
+	if (m_vecProfiles.empty())
+	{
+		// Add the master user
+		CProfile profile("special://masterprofile/", "Master user");
+		m_vecProfiles.push_back(profile);
+	}
+	
+	// Check the validity of the previous profile index
+	if (m_lastUsedProfile >= m_vecProfiles.size())
+		m_lastUsedProfile = 0;
+	
+	m_currentProfile = m_lastUsedProfile;
+	
+	// The login screen runs as the master profile, so if we're using this, we need to ensure
+	// we switch to the master profile
+	if (m_usingLoginScreen)
+		m_currentProfile = 0;
+}
+
+bool CSettings::SaveProfiles(const CStdString& profilesFile) const
+{
+	TiXmlDocument xmlDoc;
+	TiXmlElement xmlRootElement("profiles");
+	TiXmlNode *pRoot = xmlDoc.InsertEndChild(xmlRootElement);
+	
+	if (!pRoot) return false;
+	
+	XMLUtils::SetInt(pRoot,"lastloaded", m_currentProfile);
+	XMLUtils::SetBoolean(pRoot,"useloginscreen",m_usingLoginScreen);
+	
+	for (unsigned int i = 0; i < m_vecProfiles.size(); ++i)
+		m_vecProfiles[i].Save(pRoot);
+	
+	// Save the file
+	return xmlDoc.SaveFile(profilesFile);
 }
 
 bool CSettings::UpdateShare(const CStdString &type, const CStdString oldName, const CMediaSource &share)
@@ -320,6 +495,40 @@ bool CSettings::UpdateShare(const CStdString &type, const CStdString oldName, co
 
 	// Update our XML file as well
 	return SaveSources();
+}
+
+bool CSettings::UpdateSource(const CStdString &strType, const CStdString strOldName, const CStdString &strUpdateElement, const CStdString &strUpdateText)
+{
+	VECSOURCES *pShares = GetSourcesFromType(strType);
+	
+	if (!pShares) return false;
+	
+	for (IVECSOURCES it = pShares->begin(); it != pShares->end(); it++)
+	{
+		if ((*it).strName == strOldName)
+		{
+			if ("name" == strUpdateElement)
+				(*it).strName = strUpdateText;
+			else if ("lockmode" == strUpdateElement)
+				(*it).m_iLockMode = LockType(atoi(strUpdateText));
+			else if ("lockcode" == strUpdateElement)
+				(*it).m_strLockCode = strUpdateText;
+			else if ("badpwdcount" == strUpdateElement)
+				(*it).m_iBadPwdCount = atoi(strUpdateText);
+			else if ("thumbnail" == strUpdateElement)
+				(*it).m_strThumbnailImage = strUpdateText;
+			else if ("path" == strUpdateElement)
+			{
+				(*it).vecPaths.clear();
+				(*it).strPath = strUpdateText;
+				(*it).vecPaths.push_back(strUpdateText);
+			}
+			else
+				return false;
+			return true;
+		}
+	}
+	return false;
 }
 
 bool CSettings::AddShare(const CStdString &type, const CMediaSource &share)
@@ -411,27 +620,272 @@ void CSettings::Clear()
 	m_videoSources.clear();
 	m_skinBools.clear();
 	m_skinStrings.clear();
+	m_vecProfiles.clear();
 	m_mapRssUrls.clear();
+}
+
+CStdString CSettings::GetProfileUserDataFolder() const
+{
+	CStdString folder;
+	
+	if (m_currentProfile == 0)
+		return GetUserDataFolder();
+	
+	URIUtils::AddFileToFolder(GetUserDataFolder(),GetCurrentProfile().getDirectory(),folder);
+	
+	return folder;
 }
 
 CStdString CSettings::GetUserDataItem(const CStdString& strFile) const
 {
 	CStdString folder;
 	folder = "special://profile/"+strFile;
-	
-	//Check if item exists in the profile
-	//(either for folder or for a file (depending on slashAtEnd of strFile)
-	//otherwise return path to masterprofile
+
+	// Check if item exists in the profile
+	// (either for folder or for a file (depending on slashAtEnd of strFile)
+	// otherwise return path to masterprofile
 	if ( (URIUtils::HasSlashAtEnd(folder) && !XFILE::CDirectory::Exists(folder)) || !XFILE::CFile::Exists(folder))
 		folder = "special://masterprofile/"+strFile;
+
+	return folder;
+}
+
+CStdString CSettings::GetUserDataFolder() const
+{
+	return GetMasterProfile().getDirectory();
+}
+
+CStdString CSettings::GetDatabaseFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Database", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Database", folder);
 	
 	return folder;
+}
+
+CStdString CSettings::GetThumbnailsFolder() const
+{
+	CStdString folder;
+
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails", folder);
+
+	return folder;
+}
+
+CStdString CSettings::GetMusicThumbFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails/Music", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Music", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetVideoThumbFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails/Video", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Video", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetPicturesThumbFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails/Pictures", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Pictures", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetProgramsThumbFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails/Programs", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Programs", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetProfilesThumbFolder() const
+{
+	CStdString folder;
+	URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Profiles", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetSourcesFile() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasSources())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(),"sources.xml",folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(),"sources.xml",folder);
+
+	return folder;
+}
+
+CStdString CSettings::GetVideoFanartFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails/Video/Fanart", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Video/Fanart", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetMusicFanartFolder() const
+{
+	CStdString folder;
+	
+	if (GetCurrentProfile().hasDatabases())
+		URIUtils::AddFileToFolder(GetProfileUserDataFolder(), "Thumbnails/Music/Fanart", folder);
+	else
+		URIUtils::AddFileToFolder(GetUserDataFolder(), "Thumbnails/Music/Fanart", folder);
+	
+	return folder;
+}
+
+CStdString CSettings::GetSettingsFile() const
+{
+	CStdString settings;
+	
+	if (m_currentProfile == 0)
+		settings = "special://masterprofile/guisettings.xml";
+	else
+		settings = "special://profile/guisettings.xml";
+	
+	return settings;
+}
+
+void CSettings::CreateProfileFolders()
+{
+	XFILE::CDirectory::Create(GetDatabaseFolder());
+	
+	// Thumbnails/
+	XFILE::CDirectory::Create(GetThumbnailsFolder());
+	XFILE::CDirectory::Create(GetMusicThumbFolder());
+	XFILE::CDirectory::Create(GetVideoThumbFolder());
+	XFILE::CDirectory::Create(GetVideoFanartFolder());
+	XFILE::CDirectory::Create(GetMusicFanartFolder());
+	XFILE::CDirectory::Create(GetProgramsThumbFolder());
+	XFILE::CDirectory::Create(GetPicturesThumbFolder());
+	CLog::Log(LOGINFO, "thumbnails folder: %s", GetThumbnailsFolder().c_str());
+	
+	for (unsigned int hex=0; hex < 16; hex++)
+	{
+		CStdString strHex;
+		strHex.Format("%x",hex);
+		XFILE::CDirectory::Create(URIUtils::AddFileToFolder(GetPicturesThumbFolder(), strHex));
+		XFILE::CDirectory::Create(URIUtils::AddFileToFolder(GetVideoThumbFolder(), strHex));
+		XFILE::CDirectory::Create(URIUtils::AddFileToFolder(GetMusicThumbFolder(), strHex));
+		XFILE::CDirectory::Create(URIUtils::AddFileToFolder(GetProgramsThumbFolder(), strHex));
+	}
+	
+	XFILE::CDirectory::Create("special://profile/visualisations");
+}
+
+static CProfile emptyProfile;
+
+const CProfile &CSettings::GetMasterProfile() const
+{
+	if (GetNumProfiles())
+		return m_vecProfiles[0];
+	
+	CLog::Log(LOGERROR, "%s - master profile requested while none exists", __FUNCTION__);
+	
+	return emptyProfile;
+}
+
+const CProfile &CSettings::GetCurrentProfile() const
+{
+	if (m_currentProfile < m_vecProfiles.size())
+		return m_vecProfiles[m_currentProfile];
+	
+	CLog::Log(LOGERROR, "%s - last profile index (%u) is outside the valid range (%u)", __FUNCTION__, m_currentProfile, m_vecProfiles.size());
+	
+	return emptyProfile;
+}
+
+void CSettings::UpdateCurrentProfileDate()
+{
+	if (m_currentProfile < m_vecProfiles.size())
+		m_vecProfiles[m_currentProfile].setDate();
+}
+
+const CProfile *CSettings::GetProfile(unsigned int index) const
+{
+	if (index < GetNumProfiles())
+		return &m_vecProfiles[index];
+	
+	return NULL;
+}
+
+CProfile *CSettings::GetProfile(unsigned int index)
+{
+	if (index < GetNumProfiles())
+		return &m_vecProfiles[index];
+	
+	return NULL;
+}
+
+int CSettings::GetProfileIndex(const CStdString &name) const
+{
+	for (unsigned int i = 0; i < m_vecProfiles.size(); i++)
+		if (m_vecProfiles[i].getName().Equals(name))
+			return i;
+	
+	return -1;
+}
+
+void CSettings::AddProfile(const CProfile &profile)
+{
+	m_vecProfiles.push_back(profile);
+}
+
+void CSettings::LoadMasterForLogin()
+{
+	// Save the previous user
+	m_lastUsedProfile = m_currentProfile;
+	
+	if (m_currentProfile != 0)
+		LoadProfile(0);
+}
+
+unsigned int CSettings::GetNumProfiles() const
+{
+	return m_vecProfiles.size();
 }
 
 void CSettings::LoadRSSFeeds()
 {
 	CStdString rssXML;
-	rssXML = GetUserDataFolder() + "\\RssFeeds.xml";
+	rssXML = GetUserDataItem("RssFeeds.xml");
 	TiXmlDocument rssDoc;
 
 	if (!XFILE::CFile::Exists(rssXML))
@@ -692,14 +1146,13 @@ bool CSettings::SetSources(TiXmlNode *root, const char *section, const VECSOURCE
 			for (unsigned int i = 0; i < share.vecPaths.size(); i++)
 				XMLUtils::SetPath(&source, "path", share.vecPaths[i]);
 
-/* TODO - No locking yet
 			if (share.m_iHasLock)
 			{
 				XMLUtils::SetInt(&source, "lockmode", share.m_iLockMode);
 				XMLUtils::SetString(&source, "lockcode", share.m_strLockCode);
 				XMLUtils::SetInt(&source, "badpwdcount", share.m_iBadPwdCount);
 			}
-*/			
+
 			if (!share.m_strThumbnailImage.IsEmpty())
 				XMLUtils::SetPath(&source, "thumbnail", share.m_strThumbnailImage);
 
@@ -724,7 +1177,7 @@ bool CSettings::SaveSources()
 	SetSources(pRoot, "pictures", m_pictureSources);
 	SetSources(pRoot, "files", m_fileSources);
 
-	return doc.SaveFile(/*GetSourcesFile()*/SOURCES_FILE); //TODO
+	return doc.SaveFile(GetSourcesFile());
 }
 
 bool CSettings::GetSource(const CStdString &category, const TiXmlNode *source, CMediaSource &share)
@@ -834,8 +1287,8 @@ bool CSettings::GetSource(const CStdString &category, const TiXmlNode *source, C
 
 		share.FromNameAndPaths(category, strName, verifiedPaths);
 
-/* // TODO - No locking yet
 		share.m_iBadPwdCount = 0;
+		
 		if (pLockMode)
 		{
 			share.m_iLockMode = LockType(atoi(pLockMode->FirstChild()->Value()));
@@ -853,7 +1306,7 @@ bool CSettings::GetSource(const CStdString &category, const TiXmlNode *source, C
 			if (pBadPwdCount->FirstChild())
 				share.m_iBadPwdCount = atoi( pBadPwdCount->FirstChild()->Value() );
 		}
-*/
+
 		if (pThumbnailNode)
 		{
 			if (pThumbnailNode->FirstChild())

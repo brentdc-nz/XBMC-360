@@ -140,6 +140,7 @@ public:
 
 	CStdString m_strPlayListFile;
 	PLAYERCOREID m_eForcedNextPlayer; // Player core forced for the next PlayFile()
+	int m_iScreenSaveLock; // spiff: Are we checking for a lock? if so, ignore the screensaver state, if -1 we have failed to input locks
 
 protected:
 	bool ProcessGamepad(float frameTime);

@@ -10,6 +10,8 @@
 #include "FileSystem\File.h"
 #include "utils\Log.h"
 #include "URL.h"
+#include "GUIPassword.h"
+#include "Settings.h"
 
 #include "viewstate.h"
 
@@ -227,4 +229,32 @@ void CGUIWindowMusicSongs::OnRetrieveMusicInfo(CFileItemList& items)
 
 	if (bProgressVisible && m_dlgProgress)
 		m_dlgProgress->Close();
+}
+
+CStdString CGUIWindowMusicSongs::GetStartFolder(const CStdString &dir)
+{
+	SetupShares();
+	
+	VECSOURCES shares;
+	m_rootDir.GetSources(shares);
+	bool bIsSourceName = false;
+	int iIndex = CUtil::GetMatchingSource(dir, shares, bIsSourceName);
+	
+	if (iIndex > -1)
+	{
+		if (iIndex < (int)shares.size() && shares[iIndex].m_iHasLock == 2)
+		{
+			CFileItem item(shares[iIndex]);
+			if (!g_passwordManager.IsItemUnlocked(&item,"music"))
+				return "";
+		}
+		
+		// Set current directory to matching share
+		if (bIsSourceName)
+			return shares[iIndex].strPath;
+		
+		return dir;
+	}
+	
+	return CGUIMediaWindow::GetStartFolder(dir);
 }

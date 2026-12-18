@@ -43,6 +43,7 @@ CAdvancedSettings::CAdvancedSettings()
 	m_musicPercentSeekBackwardBig = -10;
 
 	m_songInfoDuration = 10; // 10 seconds default
+	m_busyDialogDelay = 2000;
 	m_bNavVKeyboard = false;
 
 	m_videoIgnorePercentAtEnd = 5;
@@ -107,6 +108,8 @@ bool CAdvancedSettings::Load()
 	printer.SetIndent("  ");
 	advancedXML.Accept(&printer);
 	CLog::Log(LOGNOTICE, "Contents of %s are...\n%s", advancedSettingsXML.c_str(), printer.CStr());
+
+	XMLUtils::GetInt(pRootElement, "busydialogdelay", m_busyDialogDelay, 0, 5000);
 
 	// TODO: The rest of advancedsettings.xml parsing (audio, slideshow,
 	// network, cache and the other video elements) is not ported yet

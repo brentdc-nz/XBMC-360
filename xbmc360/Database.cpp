@@ -22,13 +22,12 @@
 #include "Database.h"
 #include "utils/URIUtils.h"
 #include "utils/Crc32.h"
+#include "Settings.h"
+#include "filesystem/SpecialProtocol.h"
 
 using namespace dbiplus;
 
 #define MAX_COMPRESS_COUNT 20
-
-// Database folder on Xbox 360 - stored on HDD
-#define DATABASE_FOLDER "D:\\UserData\\Database"
 
 CDatabase::CDatabase(void)
 {
@@ -241,14 +240,11 @@ bool CDatabase::Open()
 		return true;
 	}
 
-	// Ensure the database folder exists
-	CreateDirectory(DATABASE_FOLDER, NULL);
-
 	CStdString strDatabase;
-	URIUtils::AddFileToFolder(DATABASE_FOLDER, m_strDatabaseFile, strDatabase);
+	URIUtils::AddFileToFolder(g_settings.GetDatabaseFolder(), m_strDatabaseFile, strDatabase);
 
 	m_pDB.reset(new SqliteDatabase() ) ;
-	m_pDB->setDatabase(strDatabase.c_str());
+	m_pDB->setDatabase(_P(strDatabase).c_str());
 
 	m_pDS.reset(m_pDB->CreateDataset());
 	m_pDS2.reset(m_pDB->CreateDataset());

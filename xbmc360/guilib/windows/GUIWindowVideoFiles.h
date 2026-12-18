@@ -19,6 +19,7 @@ public:
 protected:
 	virtual void GetContextButtons(int itemNumber, CContextButtons &buttons);
 	virtual bool OnContextButton(int itemNumber, CONTEXT_BUTTON button);
+	virtual CStdString GetStartFolder(const CStdString &dir);
 };
 
 #endif //GUILIB_GUIWINDOWVIDEOFILES_H

@@ -4,7 +4,8 @@
 #include "guilib\LocalizeStrings.h"
 #include "guilib\GUIWindowManager.h"
 #include "GUISettings.h"
-//#include "GUIPassword.h" // TODO: GUIPassword not ported
+#include "Settings.h"
+#include "GUIPassword.h"
 #include "PlayListPlayer.h"
 #include "playlists\PlayListFactory.h"
 #include "utils\URIUtils.h"
@@ -247,9 +248,9 @@ void CGUIWindowVideoBase::AddItemToPlayList(const CFileItemPtr &pItem, CFileItem
 		// Check if we add a locked share
 		if (pItem->m_bIsShareOrDrive)
 		{
-//			CFileItem item = *pItem; // TODO: GUIPassword not ported
-//			if (!g_passwordManager.IsItemUnlocked(&item, "video"))
-//				return;
+			CFileItem item = *pItem;
+			if (!g_passwordManager.IsItemUnlocked(&item, "video"))
+				return;
 		}
 
 		// recursive

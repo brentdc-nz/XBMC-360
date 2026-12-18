@@ -31,7 +31,9 @@ class XMLUtils
 {
 public:
 	static bool GetDWORD(const TiXmlNode* pRootNode, const char* strTag, DWORD& dwDWORDValue);
+	static bool GetUInt(const TiXmlNode* pRootNode, const char* strTag, uint32_t& uintValue);
 	static bool GetString(const TiXmlNode* pRootNode, const char* strTag, CStdString& strStringValue);
+	static bool GetPath(const TiXmlNode* pRootNode, const char* strTag, CStdString& strStringValue);
 	static bool GetInt(const TiXmlNode* pRootNode, const char* strTag, int& iIntValue);
 	static bool GetInt(const TiXmlNode* pRootNode, const char* strTag, int& iIntValue, const int min, const int max);
 	static bool GetHex(const TiXmlNode* pRootNode, const char* strTag, DWORD& dwHexValue);

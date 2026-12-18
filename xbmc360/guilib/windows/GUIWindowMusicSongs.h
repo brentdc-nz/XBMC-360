@@ -20,6 +20,7 @@ protected:
 	virtual bool OnContextButton(int itemNumber, CONTEXT_BUTTON button);
 	virtual bool Update(const CStdString &strDirectory);
 	virtual void OnPrepareFileItems(CFileItemList &items);
+	virtual CStdString GetStartFolder(const CStdString &dir);
 
 	void RetrieveMusicInfo();
 	void OnRetrieveMusicInfo(CFileItemList& items);

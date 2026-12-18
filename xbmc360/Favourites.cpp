@@ -40,7 +40,7 @@ bool CFavourites::Load(CFileItemList &items)
 	else
 		CLog::Log(LOGDEBUG, "CFavourites::Load - no system favourites found, skipping");
 
-	URIUtils::AddFileToFolder(g_settings.GetUserDataFolder(), "favourites.xml", favourites);
+	URIUtils::AddFileToFolder(g_settings.GetProfileUserDataFolder(), "favourites.xml", favourites);
 	if(XFILE::CFile::Exists(favourites))
 		CFavourites::LoadFavourites(favourites, items);
 	else
@@ -107,7 +107,7 @@ bool CFavourites::Save(const CFileItemList &items)
 		rootNode->InsertEndChild(favNode);
 	}
 
-	URIUtils::AddFileToFolder(g_settings.GetUserDataFolder(), "favourites.xml", favourites);
+	URIUtils::AddFileToFolder(g_settings.GetProfileUserDataFolder(), "favourites.xml", favourites);
 	return doc.SaveFile(favourites);
 }
 

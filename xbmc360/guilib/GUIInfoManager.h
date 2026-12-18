@@ -437,6 +437,11 @@ public:
 	void SetPreviousWindow(int windowID) { m_prevWindowID = windowID; };
 
 	void ResetCache();
+	bool GetLibraryBool(int condition);
+	void ResetLibraryBools();
+
+	CStdString GetTime(bool bSeconds = false);
+	CStdString GetDate(bool bNumbersOnly = false);
 	
 	__int64 GetPlayTime() const; // In ms
 	CStdString GetCurrentPlayTime(TIME_FORMAT format = TIME_FORMAT_GUESS) const;
@@ -481,8 +486,6 @@ protected:
 	bool GetItemBool(const CGUIListItem *item, int condition) const;
 
 	void SetLibraryBool(int condition, bool value);
-	void ResetLibraryBools();
-	bool GetLibraryBool(int condition);
 
 	// library caching bools for faster lookups
 	int m_libraryHasMusic;
@@ -490,8 +493,6 @@ protected:
 	int m_libraryHasTVShows;
 	int m_libraryHasMusicVideos;
 
-	CStdString GetTime(bool bSeconds = false);
-	CStdString GetDate(bool bNumbersOnly = false);
 	CStdString GetSystemHeatInfo(int info);
 
 protected:

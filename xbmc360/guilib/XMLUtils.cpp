@@ -19,6 +19,8 @@
  */
 
 #include "XMLUtils.h"
+#include "URL.h"
+#include "filesystem\SpecialProtocol.h"
 #include "utils\StringUtils.h"
 
 #include "tinyxml\tinyxml.h"
@@ -38,6 +40,17 @@ bool XMLUtils::GetString(const TiXmlNode* pRootNode, const char* strTag, CStdStr
 	}
 	strStringValue.Empty();
 	return false;
+}
+
+bool XMLUtils::GetUInt(const TiXmlNode* pRootNode, const char* strTag, uint32_t& uintValue)
+{
+	const TiXmlNode* pNode = pRootNode->FirstChild(strTag );
+	
+	if (!pNode || !pNode->FirstChild()) return false;
+	
+	uintValue = atol(pNode->FirstChild()->Value());
+	
+	return true;
 }
 
 bool XMLUtils::GetDWORD(const TiXmlNode* pRootNode, const char* strTag, DWORD& dwDWORDValue)
@@ -153,6 +166,30 @@ bool XMLUtils::GetAdditiveString(const TiXmlNode* pRootNode, const char* strTag,
 	}
 
 	return bResult;
+}
+
+bool XMLUtils::GetPath(const TiXmlNode* pRootNode, const char* strTag, CStdString& strStringValue)
+{
+	const TiXmlElement* pElement = pRootNode->FirstChildElement(strTag);
+	
+	if (!pElement) return false;
+
+	int pathVersion = 0;
+	pElement->Attribute("pathversion", &pathVersion);
+	const char* encoded = pElement->Attribute("urlencoded");
+	const TiXmlNode* pNode = pElement->FirstChild();
+	
+	if (pNode != NULL)
+	{
+		strStringValue = pNode->Value();
+		if (encoded && stricmp(encoded,"yes") == 0)
+			CURL::Decode(strStringValue);
+		strStringValue = CSpecialProtocol::ReplaceOldPath(strStringValue, pathVersion);
+		return true;
+	}
+	
+	strStringValue.Empty();
+	return false;
 }
 
 void XMLUtils::SetAdditiveString(TiXmlNode* pRootNode, const char *strTag, const CStdString& strSeparator, const CStdString& strValue)

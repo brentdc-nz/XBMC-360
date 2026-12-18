@@ -15,6 +15,7 @@
 #include "filesystem\Directory.h"
 #include "guilib\GraphicContext.h"
 #include "GUISettings.h"
+#include "StringUtils.h"
 //#include "RegExp.h" // TODO
 
 #define clamp(x) (x) > 255.f ? 255 : ((x) < 0 ? 0 : (BYTE)(x+0.5f)) // Valid ranges: brightness[-1 -> 1 (0 is default)] contrast[0 -> 2 (1 is default)]  gamma[0.5 -> 3.5 (1 is default)] default[ramp is linear]
@@ -261,6 +262,100 @@ CStdString CUtil::GetTitleFromPath(const CStdString& strFileNameAndPath, bool bI
 	// URLDecode since the original path may be an URL
 	CURL::Decode(strFilename);
 	return strFilename;
+}
+
+void CUtil::GetFatXQualifiedPath(CStdString& strFileNameAndPath)
+{
+	vector<CStdString> tokens;
+	CStdString strBasePath, strFileName;
+	CStdString sep;
+	
+	if (strFileNameAndPath.c_str()[1] == ':' || strFileNameAndPath.Find('\\')>=0)
+	{
+		strFileNameAndPath.Replace('/', '\\');
+		sep="\\";
+	}
+	else
+	{
+		sep="/";
+	}
+	
+	if(strFileNameAndPath.Right(1) == sep)
+	{
+		strBasePath = strFileNameAndPath;
+		strFileName = "";
+	}
+	else
+	{
+		URIUtils::GetDirectory(strFileNameAndPath,strBasePath);
+		strFileName = URIUtils::GetFileName(strFileNameAndPath);
+	}
+	
+	CStringUtils::SplitString(strBasePath,sep,tokens);
+	
+	if (tokens.empty())
+		return; // nothing to do here (invalid path)
+
+	strFileNameAndPath = tokens.front();
+	
+	for (vector<CStdString>::iterator token=tokens.begin()+1;token != tokens.end();++token)
+	{
+		CStdString strToken = token->Left(42);
+		if (token->size() > 42)
+		{
+			while (strToken[strToken.size()-1] == ' ')
+				strToken.erase(strToken.size()-1);
+		}
+		CUtil::RemoveIllegalChars(strToken);
+		strFileNameAndPath += sep+strToken;
+	}
+	
+	if (!strFileName.IsEmpty())
+	{
+		CUtil::RemoveIllegalChars(strFileName);
+		if (strFileName.Left(1) == sep)
+			strFileName.erase(0,1);
+		// TODO: ShortenFileName() not ported (needs CRegExp) - xbmc4xbox:
+		//   if (CUtil::ShortenFileName(strFileName)) { ... }
+		strFileNameAndPath += strFileName;
+	}
+}
+
+void CUtil::RemoveIllegalChars( CStdString& strText)
+{
+	char szRemoveIllegal [1024];
+	strcpy(szRemoveIllegal , strText.c_str());
+	static char legalChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz1234567890!#$%&'()-@[]^_`{}~.ﬂÂƒ‰÷ˆ¸¯ÈËÁ‡˘Í¬Ò·ÔÎÏÌ‚„ÊÓÚÙÛı˜˙";
+
+	char *cursor;
+	
+	for (cursor = szRemoveIllegal; *(cursor += strspn(cursor, legalChars)); /**/ )
+	{
+		// Convert FatX illegal characters, if possible, to the closest "looking" character:
+		if (strchr("¬¡¿ƒ√≈", (int) *cursor)) *cursor = 'A';
+		else
+		if (strchr("‚·‡‰„Â", (int) *cursor)) *cursor = 'a';
+		else
+		if (strchr("‘”“÷’", (int) *cursor)) *cursor = 'O';
+		else
+		if (strchr("ÙÛÚˆı", (int) *cursor)) *cursor = 'o';
+		else
+		if (strchr("€⁄Ÿ‹", (int) *cursor)) *cursor = 'U';
+		else
+		if (strchr("˚˙˘¸µ", (int) *cursor)) *cursor = 'u';
+		else
+		if (strchr(" …»À", (int) *cursor)) *cursor = 'E';
+		else
+		if (strchr("ÍÈËÎ", (int) *cursor)) *cursor = 'e';
+		else
+		if (strchr("ŒÕÃœ", (int) *cursor)) *cursor = 'I';
+		else
+		if (strchr("ÓÏÌÔ", (int) *cursor)) *cursor = 'i';
+		else
+		*cursor = '_';
+	}
+
+	strText = szRemoveIllegal;
 }
 
 bool CUtil::GetParentPath(const CStdString& strPath, CStdString& strParent)
@@ -717,8 +812,8 @@ int CUtil::GetMatchingSource(const CStdString& strPath1, VECSOURCES& VECSOURCES,
 	if (checkURL.GetProtocol() == "plugin")
 		return 1;
 
-//	if (checkURL.GetProtocol() == "multipath") // TODO
-//		strPath = CMultiPathDirectory::GetFirstPath(strPath); // TODO
+	if (checkURL.GetProtocol() == "multipath")
+		strPath = XFILE::CMultiPathDirectory::GetFirstPath(strPath);
 
 	CLog::Log(LOGDEBUG,"CUtil::GetMatchingSource, testing for matching name [%s]", strPath.c_str());
 	bIsSourceName = false;

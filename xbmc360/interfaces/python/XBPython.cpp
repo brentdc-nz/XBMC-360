@@ -223,7 +223,6 @@ void XBPython::Process()
 		bLogin = false;
 
 		// autoexec.py - profile
-		// TODO: bLogin is only set by the login screen - profiles not ported yet)
 		strAutoExecPy = CSpecialProtocol::TranslatePath("special://profile/scripts/autoexec.py");
 
 		if (FileExist(strAutoExecPy))

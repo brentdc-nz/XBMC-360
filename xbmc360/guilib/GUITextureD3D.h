@@ -47,6 +47,12 @@ private:
 public:
 	// Call once per frame (from ApplyStateBlock) to reset the state cache
 	static void ResetStateCache();
+
+	// Draws a part of an existing D3D texture over a rectangle of screen pixels (not GUI
+	// coordinates), using the same shaders and quad as every other texture. Used by the busy
+	// dialog to repaint the screen it saved, which never goes through the texture manager.
+	// Call between BeginScene()/EndScene() with ApplyStateBlock() set.
+	static void DrawTexture(LPDIRECT3DTEXTURE9 pTexture, const CRect &screenRect, const CRect &textureRect);
 };
 
 #endif //GUILIB_GUITEXTURED3D_H

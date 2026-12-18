@@ -16,7 +16,9 @@
 #include "video\VideoDatabase.h"
 #include "guilib\LocalizeStrings.h"
 #include "Settings.h"
+#include "GUIPassword.h"
 #include "filesystem\File.h"
+#include "filesystem\Directory.h"
 #include "filesystem\CurlSessionPool.h"
 #include "filesystem\SpecialProtocol.h"
 #include "ApplicationMessenger.h"
@@ -50,6 +52,8 @@
 #include "pictures\GUIDialogPictureInfo.h"
 #include "guilib\windows\GUIWindowSettings.h"
 #include "guilib\windows\GUIWindowSettingsCategory.h"
+#include "guilib\windows\GUIWindowSettingsProfile.h"
+#include "guilib\windows\GUIWindowLoginScreen.h"
 #include "guilib\windows\GUIWindowScreensaver.h"
 #include "guilib\windows\GUIWindowSystemInfo.h"
 #include "guilib\windows\GUIWindowFileManager.h"
@@ -69,6 +73,9 @@
 #include "guilib\dialogs\GUIDialogProgress.h"
 #include "guilib\dialogs\GUIDialogKeyboard.h"
 #include "guilib\dialogs\GUIDialogNumeric.h"
+#include "guilib\dialogs\GUIDialogGamepad.h"
+#include "guilib\dialogs\GUIDialogProfileSettings.h"
+#include "guilib\dialogs\GUIDialogLockSettings.h"
 #include "guilib\dialogs\GUIDialogOK.h"
 #include "guilib\dialogs\GUIDialogSelect.h"
 #include "guilib\dialogs\GUIDialogFavourites.h"
@@ -94,6 +101,7 @@ CApplication::CApplication()
 	m_bPlaybackStarting = false;
 	m_dwSkinTime = 0;
 	m_bScreenSave = false;
+	m_iScreenSaveLock = 0;
 	m_bInitializing = true;
 	m_splash = NULL;
 	m_nextPlaylistItem = -1;
@@ -127,8 +135,13 @@ bool CApplication::Create()
 	CSpecialProtocol::SetXBMCPath("D:\\");
 	CSpecialProtocol::SetHomePath("D:\\");
 	CSpecialProtocol::SetTempPath("D:\\cache");
-	CSpecialProtocol::SetMasterProfilePath(g_settings.GetUserDataFolder());
-	CSpecialProtocol::SetProfilePath(g_settings.GetUserDataFolder());
+
+	// First profile is always the Master Profile
+	// Xbox 360 port: the master profile's folder is this port's D:\UserData (xbmc4xbox: "Q:\\UserData")
+	CSpecialProtocol::SetMasterProfilePath("D:\\UserData");
+
+	g_settings.LoadProfiles(PROFILES_FILE);
+
 	CSpecialProtocol::LogPaths();
 
 	// Check logpath
@@ -239,6 +252,26 @@ void CApplication::FatalErrorHandler(bool InitD3D)
 
 bool CApplication::Initialize()
 {
+	CLog::Log(LOGINFO, "creating subdirectories");
+
+	CLog::Log(LOGINFO, "userdata folder: %s", g_settings.GetProfileUserDataFolder().c_str());
+	// TODO: recording / screenshots folder log lines not ported - xbmc4xbox logs the
+	// audiocds.recordingpath and debug.screenshotpath settings here
+
+	// UserData folder layout:
+	//   Database/
+	//     CDDb/
+	//   Thumbnails/
+	//     Music/
+	//       temp/
+	//     0 .. F/
+
+	XFILE::CDirectory::Create(g_settings.GetUserDataFolder());
+	XFILE::CDirectory::Create(g_settings.GetProfileUserDataFolder());
+	g_settings.CreateProfileFolders();
+
+	XFILE::CDirectory::Create(g_settings.GetProfilesThumbFolder());
+
 	// Setup network based on our settings
 	// network will start it's init procedure
 	m_network.SetupNetwork();
@@ -259,6 +292,8 @@ bool CApplication::Initialize()
 	g_windowManager.Add(new CGUIWindowSystemInfo);
 	g_windowManager.Add(new CGUIWindowSettingsCategory);
 	g_windowManager.Add(new CGUIWindowScripts);
+	g_windowManager.Add(new CGUIWindowLoginScreen);			// window id = 29
+	g_windowManager.Add(new CGUIWindowSettingsProfile);		// window id = 34
 	g_windowManager.Add(new CGUIWindowMusicSongs);
 	g_windowManager.Add(new CGUIWindowScriptsInfo);
 	g_windowManager.Add(new CGUIWindowFullScreen);
@@ -275,6 +310,7 @@ bool CApplication::Initialize()
 	g_windowManager.Add(&m_guiDialogSeekBar);				// window id = 115
 	g_windowManager.Add(new CGUIDialogContextMenu);			// window id = 106
 	g_windowManager.Add(new CGUIDialogNumeric);				// window id = 109
+	g_windowManager.Add(new CGUIDialogGamepad);				// window id = 110
 	g_windowManager.Add(new CGUIDialogButtonMenu);			// window id = 111
 	g_windowManager.Add(new CGUIDialogSlider);				// window id = 145
 	g_windowManager.Add(new CGUIDialogVideoSettings);		// window id = 123
@@ -282,7 +318,10 @@ bool CApplication::Initialize()
 	g_windowManager.Add(new CGUIDialogVideoBookmarks);		// window id = 125
 	g_windowManager.Add(new CGUIDialogNetworkSetup);		// window id = 128
 	g_windowManager.Add(new CGUIDialogMediaSource);			// window id = 129
+	g_windowManager.Add(new CGUIDialogProfileSettings);		// window id = 130
+	g_windowManager.Add(new CGUIDialogLockSettings);		// window id = 131
 	g_windowManager.Add(new CGUIDialogFavourites);			// window id = 134
+	g_windowManager.Add(new CGUIDialogBusy);				// window id = 138
 	g_windowManager.Add(new CGUIDialogPictureInfo);			// window id = 139
 	g_windowManager.Add(new CGUIDialogSelect);				// window id = 2000
 	g_windowManager.Add(new CGUIDialogOK);					// window id = 2002
@@ -298,7 +337,22 @@ bool CApplication::Initialize()
 
 	SAFE_DELETE(m_splash);
 
-	g_windowManager.ActivateWindow(/*g_SkinInfo.GetFirstWindow()*/WINDOW_HOME);
+	if (g_guiSettings.GetBool("masterlock.startuplock") &&
+		g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE &&
+		!g_settings.GetMasterProfile().getLockCode().IsEmpty())
+	{
+		g_passwordManager.CheckStartUpLock();
+	}
+
+	// Check if we should use the login screen
+	if (g_settings.UsingLoginScreen())
+	{
+		g_windowManager.ActivateWindow(WINDOW_LOGIN_SCREEN);
+	}
+	else
+	{
+		g_windowManager.ActivateWindow(/*g_SkinInfo.GetFirstWindow()*/WINDOW_HOME);
+	}
 
 	g_pythonParser.bStartup = true;
 
@@ -2361,7 +2415,7 @@ void CApplication::ResetScreenSaver()
 	m_idleTimer.StartZero();
 
 	// Screen saver timer is reset only if we're not already in screensaver mode
-	if(!m_bScreenSave)
+	if(!m_bScreenSave && m_iScreenSaveLock == 0)
 		m_screenSaverTimer.StartZero();
 }
 
@@ -2378,11 +2432,32 @@ int CApplication::GlobalIdleTime()
 
 bool CApplication::ResetScreenSaverWindow()
 {
+	if (m_iScreenSaveLock == 2)
+		return false;
+
 	// If Screen saver is active
 	if(m_bScreenSave)
 	{
+		if (m_iScreenSaveLock == 0)
+			if (g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE &&
+				(g_settings.UsingLoginScreen() || g_guiSettings.GetBool("masterlock.startuplock")) &&
+				g_settings.GetCurrentProfile().getLockMode() != LOCK_MODE_EVERYONE &&
+				m_screenSaverMode != "Dim" && m_screenSaverMode != "Black" && m_screenSaverMode != "Visualisation")
+			{
+				m_iScreenSaveLock = 2;
+				CGUIMessage msg(GUI_MSG_CHECK_LOCK,0,0);
+				g_windowManager.GetWindow(WINDOW_SCREENSAVER)->OnMessage(msg);
+			}
+			
+		if (m_iScreenSaveLock == -1)
+		{
+			m_iScreenSaveLock = 0;
+			return true;
+		}
+
 		// Disable screensaver
 		m_bScreenSave = false;
+		m_iScreenSaveLock = 0;
 		m_screenSaverTimer.StartZero();
 
 		if(m_screenSaverMode != "None")
@@ -2470,7 +2545,12 @@ void CApplication::CheckShutdown()
 void CApplication::ActivateScreenSaver()
 {
 	// Get Screensaver Mode
-	if(g_guiSettings.GetString("screensaver.mode") != "None")
+	m_screenSaverMode = g_guiSettings.GetString("screensaver.mode");
+
+	// Disable screensaver lock from the login screen
+	m_iScreenSaveLock = g_windowManager.GetActiveWindow() == WINDOW_LOGIN_SCREEN ? 1 : 0;
+
+	if(m_screenSaverMode != "None")
 	{
 		if (IsPlayingAudio())
 		{
@@ -2650,6 +2730,8 @@ void CApplication::Cleanup()
 		g_windowManager.Delete(WINDOW_VISUALISATION);
 		g_windowManager.Delete(WINDOW_FILES);
 		g_windowManager.Delete(WINDOW_OSD);
+		g_windowManager.Delete(WINDOW_LOGIN_SCREEN);
+		g_windowManager.Delete(WINDOW_SETTINGS_PROFILES);
 
 		// Settings Windows
 		g_windowManager.Remove(WINDOW_SETTINGS_MYWEATHER);
@@ -2659,12 +2741,16 @@ void CApplication::Cleanup()
 		g_windowManager.Delete(WINDOW_DIALOG_PROGRESS);
 		g_windowManager.Delete(WINDOW_DIALOG_CONTEXT_MENU);
 		g_windowManager.Delete(WINDOW_DIALOG_BUTTON_MENU);
+		g_windowManager.Delete(WINDOW_DIALOG_PROFILE_SETTINGS);
+		g_windowManager.Delete(WINDOW_DIALOG_LOCK_SETTINGS);
 		g_windowManager.Delete(WINDOW_DIALOG_MEDIA_SOURCE);
 		g_windowManager.Delete(WINDOW_DIALOG_FAVOURITES);
 		g_windowManager.Delete(WINDOW_DIALOG_NETWORK_SETUP);
+		g_windowManager.Delete(WINDOW_DIALOG_BUSY);
 		g_windowManager.Delete(WINDOW_DIALOG_PICTURE_INFO);
 		g_windowManager.Delete(WINDOW_DIALOG_KEYBOARD);
 		g_windowManager.Delete(WINDOW_DIALOG_NUMERIC);
+		g_windowManager.Delete(WINDOW_DIALOG_GAMEPAD);
 		g_windowManager.Delete(WINDOW_DIALOG_SELECT);
 		g_windowManager.Delete(WINDOW_DIALOG_OK);
 		g_windowManager.Delete(WINDOW_DIALOG_VIDEO_OSD_SETTINGS);
@@ -2705,7 +2791,7 @@ void CApplication::Stop()
 		g_settings.m_iSystemTimeTotalUp = g_settings.m_iSystemTimeTotalUp + (int)(CTimeUtils::GetFrameTime() / 60000);
 		
 		// Update the settings information (volume, uptime etc. need saving)
-		if(XFILE::CFile::Exists("D:\\settings.xml"))
+		if(XFILE::CFile::Exists(g_settings.GetSettingsFile()))
 		{
 			CLog::Log(LOGNOTICE, "Saving settings");
 			g_settings.Save();

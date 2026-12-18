@@ -8,7 +8,8 @@
 #include "Application.h"
 #include "NfoFile.h"
 //#include "PlayListPlayer.h"
-//#include "GUIPassword.h"
+#include "GUIPassword.h"
+#include "Settings.h"
 //#include "dialogs/GUIDialogMediaSource.h"
 //#include "settings/GUIDialogContentSettings.h"
 //#include "video/dialogs/GUIDialogVideoScan.h"
@@ -107,4 +108,32 @@ bool CGUIWindowVideoFiles::OnContextButton(int itemNumber, CONTEXT_BUTTON button
 	// TODO
 
 	return CGUIWindowVideoBase::OnContextButton(itemNumber, button);
+}
+
+CStdString CGUIWindowVideoFiles::GetStartFolder(const CStdString &dir)
+{
+	SetupShares();
+	VECSOURCES shares;
+	
+	m_rootDir.GetSources(shares);
+	bool bIsSourceName = false;
+	int iIndex = CUtil::GetMatchingSource(dir, shares, bIsSourceName);
+	
+	if (iIndex > -1)
+	{
+		if (iIndex < (int)shares.size() && shares[iIndex].m_iHasLock == 2)
+		{
+			CFileItem item(shares[iIndex]);
+			if (!g_passwordManager.IsItemUnlocked(&item,"video"))
+				return "";
+		}
+		
+		// Set current directory to matching share
+		if (bIsSourceName)
+			return shares[iIndex].strPath;
+			
+		return dir;
+	}
+	
+	return CGUIWindowVideoBase::GetStartFolder(dir);
 }

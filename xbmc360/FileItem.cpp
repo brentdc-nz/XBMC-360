@@ -97,6 +97,10 @@ CFileItem::CFileItem(const CMediaSource& share)
 		label.Format("%s (%s)", share.strName.c_str(), share.strStatus.c_str());
 
 	SetLabel(label);
+	m_iLockMode = share.m_iLockMode;
+	m_strLockCode = share.m_strLockCode;
+	m_iHasLock = share.m_iHasLock;
+	m_iBadPwdCount = share.m_iBadPwdCount;
 	m_iDriveType = share.m_iDriveType;
 	m_strThumbnailImage = share.m_strThumbnailImage;
 	SetLabelPreformated(true);
@@ -133,6 +137,10 @@ const CFileItem& CFileItem::operator=(const CFileItem& item)
 	m_lEndOffset = item.m_lEndOffset;
 	m_iprogramCount = item.m_iprogramCount;
 	m_idepth = item.m_idepth;
+	m_iLockMode = item.m_iLockMode;
+	m_strLockCode = item.m_strLockCode;
+	m_iHasLock = item.m_iHasLock;
+	m_iBadPwdCount = item.m_iBadPwdCount;
 	m_mimetype = item.m_mimetype;
 
 	if (item.HasMusicInfoTag())
@@ -189,10 +197,10 @@ void CFileItem::Reset() // TODO
 	m_lEndOffset = 0;
 	m_iprogramCount = 0;
 	m_idepth = 1;
-//	m_iLockMode = LOCK_MODE_EVERYONE;
-//	m_strLockCode = "";
-//	m_iBadPwdCount = 0;
-//	m_iHasLock = 0;
+	m_iLockMode = LOCK_MODE_EVERYONE;
+	m_strLockCode = "";
+	m_iBadPwdCount = 0;
+	m_iHasLock = 0;
 //	m_bCanQueue=true;
 	m_mimetype = "";
 	delete m_musicInfoTag;
@@ -1299,7 +1307,12 @@ CStdString CFileItem::GetCachedVideoThumb() const
 
 CStdString CFileItem::GetCachedProgramThumb() const
 {
-	return GetCachedThumb(m_strPath, g_settings.GetProgramThumbFolder(), true);
+	return GetCachedThumb(m_strPath, g_settings.GetProgramsThumbFolder(), true);
+}
+
+CStdString CFileItem::GetCachedProfileThumb() const
+{
+	return GetCachedThumb("profile"+m_strPath,URIUtils::AddFileToFolder(g_settings.GetUserDataFolder(),"Thumbnails\\Profiles"));
 }
 
 CStdString CFileItem::GetCachedMusicThumb() const
@@ -1309,9 +1322,7 @@ CStdString CFileItem::GetCachedMusicThumb() const
 
 CStdString CFileItem::GetCachedPictureThumb() const
 {
-	// Pictures share the music thumb folder in xbmc4xbox; port does the same until
-	// a dedicated picture thumb folder is added to CSettings.
-	return GetCachedThumb(m_strPath, g_settings.GetMusicThumbFolder(), true);
+	return GetCachedThumb(m_strPath, g_settings.GetPicturesThumbFolder(), true);
 }
 
 CStdString CFileItem::GetCachedEpisodeThumb() const

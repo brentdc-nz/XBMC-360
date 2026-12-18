@@ -3,7 +3,7 @@
 
 #include "utils\StdString.h"
 #include <vector>
-//#include "GUIPassword.h"
+#include "GUIPassword.h"
 
 // Represents a share.
 // VECMediaSource, IVECSOURCES
@@ -20,7 +20,7 @@ public:
 		SOURCE_TYPE_VPATH        = 5
 	};
 
-	CMediaSource() { m_iDriveType = SOURCE_TYPE_UNKNOWN; /*m_iLockMode = LOCK_MODE_EVERYONE;*/ m_iBadPwdCount = 0; m_iHasLock = 0; m_ignore = false; }; // TODO - Locking
+	CMediaSource() { m_iDriveType = SOURCE_TYPE_UNKNOWN; m_iLockMode = LOCK_MODE_EVERYONE; m_iBadPwdCount = 0; m_iHasLock = 0; m_ignore = false; };
 	virtual ~CMediaSource() {};
 
 	bool operator==(const CMediaSource &right) const;
@@ -65,7 +65,7 @@ public:
 	- LOCK_MODE_UNKNOWN \n
 	Value is unknown or unspecified.
 */
-//	LockType m_iLockMode; //TODO - Locking
+	LockType m_iLockMode;
 	CStdString m_strLockCode; // Input code for Lock UI to verify, can be chosen freely.
 	int m_iHasLock;
 	int m_iBadPwdCount; // Number of wrong passwords user has entered since share was last unlocked

@@ -28,6 +28,8 @@ public:
 	static CStdString GetTitleFromPath(const CStdString& strFileNameAndPath, bool bIsFolder = false);
 
 	static bool GetParentPath(const CStdString& strPath, CStdString& strParent);
+	static void GetFatXQualifiedPath(CStdString& strFileNameAndPath);
+	static void RemoveIllegalChars( CStdString& strText);
 	static bool HasSlashAtEnd(const CStdString& strFile);
 	static CStdString ValidatePath(const CStdString &path, bool bFixDoubleSlashes = false);
 	static void AddSlashAtEnd(CStdString& strFolder);

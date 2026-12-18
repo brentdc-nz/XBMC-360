@@ -8,13 +8,14 @@
 #include "PlayListPlayer.h"
 #include "utils\URIUtils.h"
 #include "URL.h"
-//#include "GUIPassword.h" // TODO - Not yet implemented
+#include "GUIPassword.h"
 #include "guilib\GUIBaseContainer.h" // For VIEW_TYPE_*
 #include "ViewDatabase.h"
 //#include "AutoSwitch.h" // TODO - Not yet implemented
 #include "guilib\GUIWindowManager.h"
 #include "ViewState.h"
 #include "GUISettings.h"
+#include "Settings.h"
 #include "FileItem.h"
 
 using namespace std;
@@ -288,7 +289,7 @@ bool CGUIViewState::HideParentDirItems()
 
 bool CGUIViewState::DisableAddSourceButtons()
 {
-//	if (g_settings.GetCurrentProfile().canWriteSources() || g_passwordManager.bMasterUser) // TODO
+	if (g_settings.GetCurrentProfile().canWriteSources() || g_passwordManager.bMasterUser)
 		return !g_guiSettings.GetBool("filelists.showaddsourcebuttons");
 
 	return true;

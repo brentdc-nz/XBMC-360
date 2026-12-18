@@ -297,3 +297,72 @@ void CGUITextureD3D::Draw(float *x, float *y, float *z, const CRect &texture, co
 	// Draw directly from user pointer - no VB lock/unlock overhead
 	m_pd3dDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, Vertices, sizeof(D3DCUSTOMVERTEX));
 }
+
+void CGUITextureD3D::DrawTexture(LPDIRECT3DTEXTURE9 pTexture, const CRect &screenRect, const CRect &textureRect)
+{
+	if (!pTexture)
+		return;
+
+	LPDIRECT3DDEVICE9 p3DDevice = g_graphicsContext.Get3DDevice();
+
+	if (!p3DDevice || !s_bSharedAllocated)
+		return;
+
+	// Same quad and shaders as CGUITextureBase::Render(), but in screen pixels. The vertex
+	// shader applies the projection, so these go straight into Draw() without the GUI scaling
+	// step. Z is 0 for every GUI quad that has no camera or zoom transform.
+	float x[4], y[4], z[4];
+
+	x[0] = screenRect.x1;
+	y[0] = screenRect.y1;
+	x[1] = screenRect.x2;
+	y[1] = screenRect.y1;
+	x[2] = screenRect.x2;
+	y[2] = screenRect.y2;
+	x[3] = screenRect.x1;
+	y[3] = screenRect.y2;
+
+	z[0] = z[1] = z[2] = z[3] = 0.0f;
+
+	// A bare texture object just to reach Draw(): its constructor only sets fields, and
+	// Draw() is the one place that builds the GUI quad.
+	CGUITextureD3D temp(0, 0, 1, 1, CTextureInfo(""));
+	temp.Allocate();
+
+	// Not temp.Begin(): that binds the object's own texture list, which is empty here. Set the
+	// same state it would, then bind ours.
+	p3DDevice->SetTexture(0, pTexture);
+	p3DDevice->SetVertexDeclaration(s_pVertexDecl);
+	p3DDevice->SetVertexShader(s_pVertexShader);
+	p3DDevice->SetPixelShader(s_pPixelShader);
+
+	// This is a straight copy of the screen, so it has to come out exact, and the texture is
+	// not like a skin texture: it is one level with no mipmap chain, and it came from a buffer
+	// with no alpha channel.
+	//  - No mip filter: there are no mipmaps to filter between.
+	//  - Point sampling: it is one texel per pixel, and filtering would blur or shift it.
+	//  - No alpha blending or alpha test, so nothing is blended away or thrown out.
+	DWORD blend, alphaTest, mip, minFilter, magFilter;
+
+	p3DDevice->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend);
+	p3DDevice->GetRenderState(D3DRS_ALPHATESTENABLE, &alphaTest);
+	p3DDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &mip);
+	p3DDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &minFilter);
+	p3DDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &magFilter);
+
+	p3DDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+	p3DDevice->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+	p3DDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	p3DDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	p3DDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+
+	temp.Draw(x, y, z, textureRect, textureRect, 0xffffffff, 0);
+	temp.End();
+
+	// Back to the GUI's state for whatever is drawn next, which is the busy spinner
+	p3DDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
+	p3DDevice->SetRenderState(D3DRS_ALPHATESTENABLE, alphaTest);
+	p3DDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, mip);
+	p3DDevice->SetSamplerState(0, D3DSAMP_MINFILTER, minFilter);
+	p3DDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, magFilter);
+}

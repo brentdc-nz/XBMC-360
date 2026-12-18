@@ -9,7 +9,7 @@
 #include "MediaManager.h"
 //#include "AutoSwitch.h" // TODO
 #include "Application.h"
-//#include "GUIPassword.h" // TODO
+#include "GUIPassword.h"
 #include "guilib\GUIWindowManager.h"
 //#include "dialogs\GUIDialogOK.h" // TODO
 #include "guilib\dialogs\GUIDialogYesNo.h"
@@ -391,9 +391,9 @@ void CGUIDialogFileBrowser::Update(const CStdString &strDirectory)
 
 	OnSort();
 
-	if (m_Directory->GetPath().IsEmpty() && m_addNetworkShareEnabled/* &&
-		(g_settings.GetMasterProfile().getLockMode() == LOCK_MODE_EVERYONE || // TODO
-		g_settings.IsMasterUser() || g_passwordManager.bMasterUser)*/)
+	if (m_Directory->GetPath().IsEmpty() && m_addNetworkShareEnabled &&
+		(g_settings.GetMasterProfile().getLockMode() == LOCK_MODE_EVERYONE ||
+		g_settings.IsMasterUser() || g_passwordManager.bMasterUser))
 	{
 		// We are in the virtual directory - Add the "Add Network Location" item
 		CFileItemPtr pItem(new CFileItem(g_localizeStrings.Get(1032)));

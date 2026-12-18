@@ -2,7 +2,8 @@
 #include "VirtualDirectory.h"
 //#include "DirectoryFactory.h"
 #include "utils\Util.h"
-//#include "settings\Profile.h" // TODO
+#include "Profile.h"
+#include "Settings.h"
 #include "Directory.h"
 //#include "DirectoryCache.h" 
 //#include "storage\DetectDVDType.h" // TODO
@@ -108,9 +109,9 @@ bool CVirtualDirectory::GetDirectory(const CStdString& strPath, CFileItemList &i
 
 		pItem->SetIconImage(strIcon);
 	
-//		if (share.m_iHasLock == 2 && g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE) // TODO
-//			pItem->SetOverlayImage(CGUIListItem::ICON_OVERLAY_LOCKED);
-//		else
+		if (share.m_iHasLock == 2 && g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE)
+			pItem->SetOverlayImage(CGUIListItem::ICON_OVERLAY_LOCKED);
+		else
 			pItem->SetOverlayImage(CGUIListItem::ICON_OVERLAY_NONE);
 
 		items.Add(pItem);

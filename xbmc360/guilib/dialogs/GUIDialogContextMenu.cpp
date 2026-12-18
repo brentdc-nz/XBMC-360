@@ -2,9 +2,13 @@
 #include "guilib\GUIWindowManager.h"
 #include "guilib\LocalizeStrings.h"
 #include "Settings.h"
+#include "GUISettings.h"
+#include "GUIPassword.h"
 #include "guilib\GUIButtonControl.h"
+#include "guilib\GUIUserMessages.h"
 #include "GUIDialogMediaSource.h"
 #include "GUIDialogYesNo.h"
+#include "guilib\dialogs\GUIDialogLockSettings.h"
 
 #define BACKGROUND_IMAGE       999
 #define BACKGROUND_BOTTOM      998
@@ -243,7 +247,6 @@ bool CGUIDialogContextMenu::OnContextButton(const CStdString &type, const CFileI
 	// Add Source doesn't require a valid share
 	if (button == CONTEXT_BUTTON_ADD_SOURCE)
 	{
-/* // TODO: Locking
 		if (g_settings.IsMasterUser())
 		{
 			if (!g_passwordManager.IsMasterLockUnlocked(true))
@@ -251,7 +254,7 @@ bool CGUIDialogContextMenu::OnContextButton(const CStdString &type, const CFileI
 		}
 		else if (!g_settings.GetCurrentProfile().canWriteSources() && !g_passwordManager.IsProfileLockUnlocked())
 			return false;
-*/
+
 		return CGUIDialogMediaSource::ShowAndAddMediaSource(type);
 	}
 
@@ -279,31 +282,31 @@ bool CGUIDialogContextMenu::OnContextButton(const CStdString &type, const CFileI
 	switch (button)
 	{
 		case CONTEXT_BUTTON_EDIT_SOURCE:
-/*			if (g_settings.IsMasterUser()) // TODO: Lockng
+			if (g_settings.IsMasterUser())
 			{
 				if (!g_passwordManager.IsMasterLockUnlocked(true))
 					return false;
 			}
 			else if (!g_passwordManager.IsProfileLockUnlocked())
 				return false;
-*/
+
 			return CGUIDialogMediaSource::ShowAndEditMediaSource(type, *share);
-    
+
 		case CONTEXT_BUTTON_REMOVE_SOURCE:
-/*			if (g_settings.IsMasterUser()) // TODO: Lockng
+			if (g_settings.IsMasterUser())
 			{
 				if (!g_passwordManager.IsMasterLockUnlocked(true))
 					return false;
 			}
-			else 
+			else
 			{
 				if (!g_settings.GetCurrentProfile().canWriteSources() && !g_passwordManager.IsMasterLockUnlocked(false))
 					return false;
-			
+
 				if (g_settings.GetCurrentProfile().canWriteSources() && !g_passwordManager.IsProfileLockUnlocked())
 					return false;
 			}
-*/		
+
 			// Prompt user if they want to really delete the source
 			if (CGUIDialogYesNo::ShowAndGetInput(751, 0, 750, 0))
 			{
@@ -320,6 +323,101 @@ bool CGUIDialogContextMenu::OnContextButton(const CStdString &type, const CFileI
 				return true;
 			}
 			break;
+
+		case CONTEXT_BUTTON_ADD_LOCK:
+		{
+			// Prompt user for mastercode when changing lock settings) only for default user
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return false;
+
+			CStdString strNewPassword = "";
+			
+			if (!CGUIDialogLockSettings::ShowAndGetLock(share->m_iLockMode,strNewPassword))
+				return false;
+			
+			// Password entry and re-entry succeeded, write out the lock data
+			share->m_iHasLock = 2;
+			g_settings.UpdateSource(type, share->strName, "lockcode", strNewPassword);
+			strNewPassword.Format("%i",share->m_iLockMode);
+			g_settings.UpdateSource(type, share->strName, "lockmode", strNewPassword);
+			g_settings.UpdateSource(type, share->strName, "badpwdcount", "0");
+			g_settings.SaveSources();
+
+			CGUIMessage msg(GUI_MSG_NOTIFY_ALL,0,0,GUI_MSG_UPDATE_SOURCES);
+			g_windowManager.SendThreadMessage(msg);
+			
+			return true;
+		}
+		case CONTEXT_BUTTON_RESET_LOCK:
+		{
+			// Prompt user for profile lock when changing lock settings
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return false;
+
+			g_settings.UpdateSource(type, share->strName, "badpwdcount", "0");
+			g_settings.SaveSources();
+			CGUIMessage msg(GUI_MSG_NOTIFY_ALL,0,0,GUI_MSG_UPDATE_SOURCES);
+			g_windowManager.SendThreadMessage(msg);
+			
+			return true;
+		}
+		case CONTEXT_BUTTON_REMOVE_LOCK:
+		{
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return false;
+
+			if (!CGUIDialogYesNo::ShowAndGetInput(12335, 0, 750, 0))
+				return false;
+
+			share->m_iHasLock = 0;
+			g_settings.UpdateSource(type, share->strName, "lockmode", "0");
+			g_settings.UpdateSource(type, share->strName, "lockcode", "0");
+			g_settings.UpdateSource(type, share->strName, "badpwdcount", "0");
+			g_settings.SaveSources();
+			CGUIMessage msg(GUI_MSG_NOTIFY_ALL,0,0,GUI_MSG_UPDATE_SOURCES);
+			g_windowManager.SendThreadMessage(msg);
+			
+			return true;
+		}
+		case CONTEXT_BUTTON_REACTIVATE_LOCK:
+		{
+			bool maxRetryExceeded = false;
+			
+			if (g_guiSettings.GetInt("masterlock.maxretries") != 0)
+				maxRetryExceeded = (share->m_iBadPwdCount >= g_guiSettings.GetInt("masterlock.maxretries"));
+			
+			if (!maxRetryExceeded)
+			{
+				// Don't prompt user for mastercode when reactivating a lock
+				g_passwordManager.LockSource(type, share->strName, true);
+				return true;
+			}
+			
+			return false;
+		}
+		case CONTEXT_BUTTON_CHANGE_LOCK:
+		{
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return false;
+
+			CStdString strNewPW;
+			CStdString strNewLockMode;
+			
+			if (CGUIDialogLockSettings::ShowAndGetLock(share->m_iLockMode,strNewPW))
+				strNewLockMode.Format("%i",share->m_iLockMode);
+			else
+				return false;
+			
+			// Password ReSet and re-entry succeeded, write out the lock data
+			g_settings.UpdateSource(type, share->strName, "lockcode", strNewPW);
+			g_settings.UpdateSource(type, share->strName, "lockmode", strNewLockMode);
+			g_settings.UpdateSource(type, share->strName, "badpwdcount", "0");
+			g_settings.SaveSources();
+			CGUIMessage msg(GUI_MSG_NOTIFY_ALL,0,0,GUI_MSG_UPDATE_SOURCES);
+			g_windowManager.SendThreadMessage(msg);
+			
+			return true;
+		}
 
 		// TODO - More to be added!
 
@@ -346,7 +444,7 @@ void CGUIDialogContextMenu::GetContextButtons(const CStdString &type, const CFil
 	// Next, Add buttons to the ContextMenu that should ONLY be visible for sources and not autosourced items
 	CMediaSource *share = GetShare(type, item.get());
 
-	if (/*g_settings.GetCurrentProfile().canWriteSources() || g_passwordManager.bMasterUser*/1) // TODO: Profiles
+	if (g_settings.GetCurrentProfile().canWriteSources() || g_passwordManager.bMasterUser)
 	{
 		if (share)
 		{
@@ -366,8 +464,8 @@ void CGUIDialogContextMenu::GetContextButtons(const CStdString &type, const CFil
 
 		buttons.Add(CONTEXT_BUTTON_ADD_SOURCE, 1026); // Add Source
 	}
-	
-/*	if (share && LOCK_MODE_EVERYONE != g_settings.GetMasterProfile().getLockMode()) // TODO: Locking
+
+	if (share && LOCK_MODE_EVERYONE != g_settings.GetMasterProfile().getLockMode())
 	{
 		if (share->m_iHasLock == 0 && (g_settings.GetCurrentProfile().canWriteSources() || g_passwordManager.bMasterUser))
 			buttons.Add(CONTEXT_BUTTON_ADD_LOCK, 12332);
@@ -381,7 +479,7 @@ void CGUIDialogContextMenu::GetContextButtons(const CStdString &type, const CFil
 
 			if (g_guiSettings.GetInt("masterlock.maxretries") != 0)
 				maxRetryExceeded = (share->m_iBadPwdCount >= g_guiSettings.GetInt("masterlock.maxretries"));
-  
+
 			if (maxRetryExceeded)
 				buttons.Add(CONTEXT_BUTTON_RESET_LOCK, 12334);
 			else
@@ -390,7 +488,6 @@ void CGUIDialogContextMenu::GetContextButtons(const CStdString &type, const CFil
 	}
 	if (share && !g_passwordManager.bMasterUser && item->m_iHasLock == 1)
 		buttons.Add(CONTEXT_BUTTON_REACTIVATE_LOCK, 12353);
-*/
 }
 
 int CGUIDialogContextMenu::ShowAndGetChoice(const CContextButtons &choices)

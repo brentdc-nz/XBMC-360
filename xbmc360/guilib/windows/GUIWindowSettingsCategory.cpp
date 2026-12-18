@@ -13,6 +13,8 @@
 #include "utils\CharsetConverter.h"
 #include "utils\StringUtils.h"
 #include "Application.h"
+#include "Settings.h"
+#include "GUIPassword.h"
 #include "xbox\XBVideoConfig.h"
 #include "xbox\XBTimeZone.h"
 #include "LangInfo.h"
@@ -116,13 +118,13 @@ bool CGUIWindowSettingsCategory::OnMessage(CGUIMessage &message)
 
 				if (m_vecSections[focusedControl-CONTROL_START_BUTTONS]->m_strCategory == "masterlock")
 				{
-/*					if (!g_passwordManager.IsMasterLockUnlocked(true)) // TODO: No locking atm!
+					if (!g_passwordManager.IsMasterLockUnlocked(true))
 					{
 						// Unable to go to this category - focus the previous one
 						SET_CONTROL_FOCUS(CONTROL_START_BUTTONS + m_iSection, 0);
 						return false;
 					}
-*/				}
+				}
 				m_iSection = focusedControl - CONTROL_START_BUTTONS;
 //				CheckNetworkSettings();
 				CreateSettings();
@@ -353,8 +355,8 @@ void CGUIWindowSettingsCategory::SetupControls()
 	// Run through and create our buttons...
 	for (unsigned int j = 0, i = 0; i < m_vecSections.size(); i++)
 	{
-//		if (m_vecSections[i]->m_labelID == 12360 && !g_settings.IsMasterUser()) // TODO : No locking atm!
-//			continue;
+		if (m_vecSections[i]->m_labelID == 12360 && !g_settings.IsMasterUser())
+			continue;
 
 		CGUIButtonControl *pButton = NULL;
 
@@ -517,6 +519,21 @@ void CGUIWindowSettingsCategory::UpdateSettings()
 		{
 			CGUIControl *pControl = (CGUIControl *)GetControl(pSettingControl->GetID());
 			if (pControl) pControl->SetEnabled(g_guiSettings.GetInt("musicplayer.crossfade") > 0);
+		}
+		else if (strSetting.Equals("filelists.allowfiledeletion"))
+		{
+			CGUIControl *pControl = (CGUIControl *)GetControl(pSettingControl->GetID());
+			if (pControl) pControl->SetEnabled(!g_settings.GetCurrentProfile().filesLocked() || g_passwordManager.bMasterUser);
+		}
+		else if (strSetting.Equals("filelists.showaddsourcebuttons"))
+		{
+			CGUIControl *pControl = (CGUIControl *)GetControl(pSettingControl->GetID());
+			if (pControl) pControl->SetEnabled(g_settings.GetCurrentProfile().canWriteSources() || g_passwordManager.bMasterUser);
+		}
+		else if (strSetting.Equals("masterlock.startuplock") || strSetting.Equals("masterlock.enableshutdown"))
+		{
+			CGUIControl *pControl = (CGUIControl *)GetControl(pSettingControl->GetID());
+			if (pControl) pControl->SetEnabled(g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE);
 		}
 	}
 }
@@ -822,6 +839,15 @@ void CGUIWindowSettingsCategory::OnSettingChanged(CBaseSettingControl *pSettingC
 	else if (strSetting.Equals("locale.timezone"))
 	{
 		// Timezone change is applied on next boot via LoadXML
+	}
+	else if (strSetting.Equals("masterlock.lockcode"))
+	{
+		// Now Prompt User to enter the old and then the new MasterCode!
+		if (g_passwordManager.SetMasterLockMode())
+		{
+			// We asked for the master password and saved the new one!
+			// Nothing todo here
+		}
 	}
 
 	UpdateSettings();

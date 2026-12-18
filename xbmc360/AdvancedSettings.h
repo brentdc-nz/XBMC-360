@@ -40,6 +40,7 @@ public:
 	int m_musicPercentSeekBackwardBig;
 
 	int m_songInfoDuration; // Duration in seconds to show song info in visualisation
+	int m_busyDialogDelay;
 	bool m_bNavVKeyboard; // If true we navigate the virtual keyboard using cursor keys
 
 	int m_videoIgnorePercentAtEnd;

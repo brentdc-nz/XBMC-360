@@ -1,6 +1,8 @@
 #include "GUIWindowScreensaver.h"
 #include "guilib\GUIWindowManager.h"
+#include "guilib\GUIUserMessages.h"
 #include "Application.h"
+#include "GUIPassword.h"
 
 // Screensaver
 #include "guilib\screensavers\ScreensaverPlasma.h"
@@ -53,7 +55,14 @@ bool CGUIWindowScreensaver::OnMessage(CGUIMessage& message)
 			}
 			return true;
 		}
-		break;
+		case GUI_MSG_CHECK_LOCK:
+			if (!g_passwordManager.IsProfileLockUnlocked())
+			{
+				g_application.m_iScreenSaveLock = -1;
+				return false;
+			}
+			g_application.m_iScreenSaveLock = 1;
+			return true;
 	}
 	return CGUIWindow::OnMessage(message);
 }

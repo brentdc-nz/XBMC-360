@@ -1,7 +1,7 @@
 #include "utils\Log.h"
 #include "guilib\dialogs\GUIDialogVideoSettings.h"
 #include "guilib\GUIWindowManager.h"
-//#include "GUIPassword.h" // TODO: Profiles not ported
+#include "GUIPassword.h"
 #include "utils\Util.h"
 #include "utils\MathUtils.h"
 #include "guilib\LocalizeStrings.h"
@@ -112,10 +112,10 @@ void CGUIDialogVideoSettings::OnSettingChanged(SettingInfo &setting)
 	else if (setting.id == VIDEO_SETTINGS_CALIBRATION)
 	{
 		// Launch calibration window
-		// TODO: Profiles
-		// if (g_settings.GetCurrentProfile().settingsLocked() && g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE)
-		//   if (!g_passwordManager.IsMasterLockUnlocked(true))
-		//     return;
+		if (g_settings.GetCurrentProfile().settingsLocked() && g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE)
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return;
+
 		g_windowManager.ActivateWindow(WINDOW_SCREEN_CALIBRATION);
 	}
 	else if (setting.id == VIDEO_SETTINGS_FORCE_INDEX)
@@ -125,10 +125,9 @@ void CGUIDialogVideoSettings::OnSettingChanged(SettingInfo &setting)
 	}
 	else if (setting.id == VIDEO_SETTINGS_MAKE_DEFAULT)
 	{
-		// TODO: Profiles
-		// if (g_settings.GetCurrentProfile().settingsLocked() && g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE)
-		//   if (!g_passwordManager.IsMasterLockUnlocked(true))
-		//     return;
+		if (g_settings.GetCurrentProfile().settingsLocked() && g_settings.GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE)
+			if (!g_passwordManager.IsMasterLockUnlocked(true))
+				return;
 
 		// Prompt user if they are sure
 		if (CGUIDialogYesNo::ShowAndGetInput(12376, 750, 0, 12377))

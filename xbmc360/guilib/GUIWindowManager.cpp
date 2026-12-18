@@ -3,7 +3,7 @@
 #include "GUIAudioManager.h"
 #include "GUIDialog.h"
 #include "Application.h"
-//#include "GUIPassword.h"
+#include "GUIPassword.h"
 #include "GUIInfoManager.h"
 //include "Util.h"
 #include "utils\URIUtils.h"

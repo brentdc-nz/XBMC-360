@@ -508,9 +508,10 @@ int CGUITextureManager::Load(const CStdString& strTextureName, bool checkBundleO
 	}
 	else
 	{
-		HRESULT hr = D3DXCreateTextureFromFileEx(g_graphicsContext.Get3DDevice(), strPath.c_str(),
-		   D3DX_DEFAULT, D3DX_DEFAULT, 1, 0, D3DFMT_LIN_A8R8G8B8, D3DPOOL_MANAGED,
-		   D3DX_FILTER_NONE, D3DX_FILTER_NONE, 0, &info, NULL, &pTexture);
+		// Xbox 360 port: A cached thumbnail is a special:// path once profiles are active, translate it for D3DX
+		HRESULT hr = D3DXCreateTextureFromFileEx(g_graphicsContext.Get3DDevice(), _P(strPath).c_str(),
+		D3DX_DEFAULT, D3DX_DEFAULT, 1, 0, D3DFMT_LIN_A8R8G8B8, D3DPOOL_MANAGED,
+		D3DX_FILTER_NONE, D3DX_FILTER_NONE, 0, &info, NULL, &pTexture);
 
 		if(hr != D3D_OK)
 		{

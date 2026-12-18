@@ -20,6 +20,7 @@ protected:
 	virtual void GetContextButtons(int itemNumber, CContextButtons &buttons);
 	virtual bool OnContextButton(int itemNumber, CONTEXT_BUTTON button);
 	virtual bool Update(const CStdString &strDirectory);
+	virtual CStdString GetStartFolder(const CStdString &dir);
 
 	CGUIDialogProgress* m_dlgProgress;
 	CProgramThumbLoader m_thumbLoader;

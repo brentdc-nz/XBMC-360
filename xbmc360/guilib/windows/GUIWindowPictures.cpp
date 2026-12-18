@@ -24,6 +24,8 @@
 #include "pictures/Picture.h"
 #include "Application.h"
 #include "GUISettings.h"
+#include "GUIPassword.h"
+#include "Settings.h"
 #include "utils/TimeUtils.h"
 #include "guilib/dialogs/GUIDialogMediaSource.h"
 #include "pictures/GUIDialogPictureInfo.h"
@@ -629,15 +631,23 @@ CStdString CGUIWindowPictures::GetStartFolder(const CStdString &dir)
 {
 	SetupShares();
 	VECSOURCES shares;
+	
 	m_rootDir.GetSources(shares);
 	bool bIsSourceName = false;
 	int iIndex = CUtil::GetMatchingSource(dir, shares, bIsSourceName);
+	
 	if (iIndex > -1)
 	{
-		// TODO: locked shares (g_passwordManager) not ported yet
+		if (iIndex < (int)shares.size() && shares[iIndex].m_iHasLock == 2)
+		{
+			CFileItem item(shares[iIndex]);
+			if (!g_passwordManager.IsItemUnlocked(&item,"pictures"))
+				return "";
+		}
 		if (bIsSourceName)
 			return shares[iIndex].strPath;
 		return dir;
 	}
+	
 	return CGUIMediaWindow::GetStartFolder(dir);
 }

@@ -29,7 +29,7 @@
 #include "guilib\dialogs\GUIDialogContextMenu.h"
 #include "guilib\GUIListContainer.h"
 #include "guilib\dialogs\GUIDialogMediaSource.h"
-//#include "GUIPassword.h" // TODO
+#include "GUIPassword.h"
 #include "playlists\PlayListFactory.h"
 #include "guilib\GUIWindowManager.h"
 #include "guilib\dialogs\GUIDialogOK.h"
@@ -509,6 +509,12 @@ void CGUIWindowFileManager::OnClick(int iList, int iItem)
 		int iDriveType = pItem->m_iDriveType;
 		if ( pItem->m_bIsShareOrDrive )
 		{
+			if ( !g_passwordManager.IsItemUnlocked( pItem.get(), "files" ) )
+			{
+				Refresh();
+				return ;
+			}
+
 			if ( !HaveDiscOrConnection( strPath, iDriveType ) )
 				return ;
 		}
@@ -759,6 +765,9 @@ bool CGUIWindowFileManager::DoProcess(int iAction, CFileItemList & items, const 
 					// we should map the content type to the extension otherwise
 					strFileName += URIUtils::GetExtension(pItem->GetPath());
 				}
+
+				CUtil::RemoveIllegalChars(strFileName);
+				// TODO: CUtil::ShortenFileName() not ported (needs CRegExp) - xbmc4xbox shortens names over 42 characters
 			}
 
 			CStdString strnewDestFile;

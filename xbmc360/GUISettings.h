@@ -287,6 +287,7 @@ public:
 
 	void GetSettingsGroup(const char *strGroup, vecSettings &settings);
 	void LoadXML(TiXmlElement *pRootElement, bool hideSettings = false);
+	void LoadMasterLock(TiXmlElement *pRootElement);
 	void SaveXML(TiXmlNode *pRootNode);
 	bool SetLanguage(const CStdString &strLanguage);
 
