@@ -64,8 +64,13 @@ public:
 	// Player callbacks
 	virtual void OnPlayBackEnded();
 	virtual void OnPlayBackStarted();
+	virtual void OnPlayBackPaused();
+	virtual void OnPlayBackResumed();
 	virtual void OnPlayBackStopped();
 	virtual void OnQueueNextItem();
+	virtual void OnPlayBackSeek(int iTime, int seekOffset);
+	virtual void OnPlayBackSeekChapter(int iChapter);
+	virtual void OnPlayBackSpeedChanged(int iSpeed);
 
 	bool PlayFile(const CFileItem& item, bool bRestart = false);
 	bool IsPlaying() const;

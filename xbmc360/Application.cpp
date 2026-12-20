@@ -1918,6 +1918,40 @@ void CApplication::OnPlayBackStopped()
 	g_windowManager.SendThreadMessage(msg);
 }
 
+void CApplication::OnPlayBackPaused()
+{
+	g_pythonParser.OnPlayBackPaused();
+
+	CLog::Log(LOGDEBUG, "%s - Playback was paused", __FUNCTION__);
+}
+
+void CApplication::OnPlayBackResumed()
+{
+	g_pythonParser.OnPlayBackResumed();
+
+	CLog::Log(LOGDEBUG, "%s - Playback was resumed", __FUNCTION__);
+}
+
+void CApplication::OnPlayBackSpeedChanged(int iSpeed)
+{
+	g_pythonParser.OnPlayBackSpeedChanged(iSpeed);
+	CLog::Log(LOGDEBUG, "%s - Playback speed changed", __FUNCTION__);
+}
+
+void CApplication::OnPlayBackSeek(int iTime, int seekOffset)
+{
+	g_pythonParser.OnPlayBackSeek(iTime, seekOffset);
+
+	CLog::Log(LOGDEBUG, "%s - Playback skip", __FUNCTION__);
+}
+
+void CApplication::OnPlayBackSeekChapter(int iChapter)
+{
+	g_pythonParser.OnPlayBackSeekChapter(iChapter);
+
+	CLog::Log(LOGDEBUG, "%s - Playback skip", __FUNCTION__);
+}
+
 bool CApplication::PlayFile(const CFileItem& item, bool bRestart)
 {
 	if (!bRestart)
